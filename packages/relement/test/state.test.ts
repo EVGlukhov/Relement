@@ -1,6 +1,7 @@
 import { Window } from "happy-dom";
 import assert from "node:assert/strict";
 import test from "node:test";
+import { useLayoutEffect } from "../src/index.js";
 
 const dom = new Window();
 
@@ -15,6 +16,9 @@ const { defineElement, useState, useEffect, useRef } =
   await import("../src/index.js");
 
 const noop = (): void => {};
+
+const flushEffects = (): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, 0));
 
 test("keeps state separate between element instances", () => {
   defineElement("x-counter-test", () => {
@@ -62,7 +66,7 @@ test("throws when the hook count changes between renders", () => {
   assert.throws(revealExtraState, /number of hooks changed/);
 });
 
-test("runs effects when dependencies change and cleans up on disconnect", () => {
+test("runs effects when dependencies change and cleans up on disconnect", async () => {
   const events: string[] = [];
   let setCount: (value: number) => void = noop;
   let setUnrelated: (value: number) => void = noop;
@@ -90,18 +94,24 @@ test("runs effects when dependencies change and cleans up on disconnect", () => 
   const element = document.createElement("x-effect-test");
   document.body.replaceChildren(element);
 
+  assert.deepEqual(events, []);
+  await flushEffects();
   assert.deepEqual(events, ["effect:0"]);
 
   setUnrelated(1);
   assert.deepEqual(events, ["effect:0"]);
 
   setCount(1);
+  assert.deepEqual(events, ["effect:0"]);
+  await flushEffects();
   assert.deepEqual(events, ["effect:0", "cleanup:0", "effect:1"]);
 
   document.body.removeChild(element);
   assert.deepEqual(events, ["effect:0", "cleanup:0", "effect:1", "cleanup:1"]);
 
   document.body.appendChild(element);
+  assert.deepEqual(events, ["effect:0", "cleanup:0", "effect:1", "cleanup:1"]);
+  await flushEffects();
   assert.deepEqual(events, [
     "effect:0",
     "cleanup:0",
@@ -111,7 +121,7 @@ test("runs effects when dependencies change and cleans up on disconnect", () => 
   ]);
 });
 
-test("runs effects after every render when dependencies are omitted", () => {
+test("runs effects after every render when dependencies are omitted", async () => {
   const events: string[] = [];
   let increment = noop;
 
@@ -133,10 +143,13 @@ test("runs effects after every render when dependencies are omitted", () => {
   const element = document.createElement("x-effect-every-render-test");
   document.body.appendChild(element);
 
+  assert.deepEqual(events, []);
+  await flushEffects();
   assert.deepEqual(events, ["effect:0"]);
 
   increment();
-
+  assert.deepEqual(events, ["effect:0"]);
+  await flushEffects();
   assert.deepEqual(events, ["effect:0", "cleanup:0", "effect:1"]);
 });
 
@@ -209,4 +222,63 @@ test("renders defineElement inside an open shadow root", () => {
   assert.ok(element.shadowRoot);
   assert.equal(element.shadowRoot.querySelector("p")?.textContent, "Inside");
   assert.equal(element.querySelector("p"), null);
+});
+
+test("runs layout effects after DOM updates and before effects", async () => {
+  const events: string[] = [];
+  let setCount: (value: number) => void = noop;
+  let element: HTMLElement | undefined;
+
+  defineElement("x-layout-effect-test", () => {
+    const [count, updateCount] = useState(0);
+    setCount = updateCount;
+
+    useLayoutEffect(() => {
+      events.push(`layout:${element?.shadowRoot?.textContent}`);
+
+      return () => {
+        events.push(`layout-cleanup:${count}`);
+      };
+    }, [count]);
+
+    useEffect(() => {
+      events.push(`effect:${element?.shadowRoot?.textContent}`);
+
+      return () => {
+        events.push(`effect-cleanup:${count}`);
+      };
+    }, [count]);
+
+    const span = document.createElement("span");
+    span.textContent = String(count);
+    return span;
+  });
+
+  element = document.createElement("x-layout-effect-test");
+  document.body.appendChild(element);
+
+  assert.deepEqual(events, ["layout:0"]);
+  await flushEffects();
+  assert.deepEqual(events, ["layout:0", "effect:0"]);
+
+  setCount(1);
+  assert.deepEqual(events, [
+    "layout:0",
+    "effect:0",
+    "layout-cleanup:0",
+    "layout:1",
+  ]);
+  await flushEffects();
+  assert.deepEqual(events, [
+    "layout:0",
+    "effect:0",
+    "layout-cleanup:0",
+    "layout:1",
+    "effect-cleanup:0",
+    "effect:1",
+  ]);
+
+  document.body.removeChild(element);
+
+  assert.deepEqual(events.slice(-2), ["layout-cleanup:1", "effect-cleanup:1"]);
 });

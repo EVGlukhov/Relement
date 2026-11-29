@@ -7,7 +7,13 @@ export type {
   StateSetter,
   StateUpdate,
 } from "./hooks/index.js";
-export { use, useEffect, useState, useRef } from "./hooks/index.js";
+export {
+  use,
+  useEffect,
+  useState,
+  useRef,
+  useLayoutEffect,
+} from "./hooks/index.js";
 export { h } from "./jsx/jsx.js";
 export { createRoot, type Root } from "./core/root.js";
 export { Fragment, type VNodeChild } from "./core/vdom.js";

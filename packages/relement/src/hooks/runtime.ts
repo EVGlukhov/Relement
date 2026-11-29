@@ -7,9 +7,19 @@ import type {
   RefSlot,
   StateSlot,
 } from "./types.js";
-import { createUseEffect } from "./use-effect.js";
 import { createUseRef } from "./use-ref.js";
 import { createUseState } from "./use-state.js";
+import { createUseEffect, createUseLayoutEffect } from "./use-effect.js";
+
+function scheduleAfterPaint(callback: () => void): void {
+  if (typeof globalThis.requestAnimationFrame === "function") {
+    globalThis.requestAnimationFrame(() => {
+      globalThis.setTimeout(callback, 0);
+    });
+  } else {
+    globalThis.setTimeout(callback, 0);
+  }
+}
 
 export class HookRuntime implements HookContext {
   #slots: HookSlot[] = [];
@@ -18,8 +28,10 @@ export class HookRuntime implements HookContext {
   #requestUpdate: () => void;
   #isConnected: () => boolean;
   #pendingEffects = new Set<EffectSlot>();
+  #pendingLayoutEffects = new Set<EffectSlot>();
   #committingEffects = false;
   #hooks: Hooks;
+  #passiveEffectsScheduled = false;
 
   constructor(requestUpdate: () => void, isConnected: () => boolean) {
     this.#requestUpdate = requestUpdate;
@@ -28,6 +40,7 @@ export class HookRuntime implements HookContext {
     this.#hooks = {
       useState: createUseState(this),
       useEffect: createUseEffect(this),
+      useLayoutEffect: createUseLayoutEffect(this),
       useRef: createUseRef(this),
     };
   }
@@ -49,7 +62,10 @@ export class HookRuntime implements HookContext {
     return existingSlot;
   }
 
-  nextEffectSlot(create: () => EffectSlot): EffectSlot {
+  nextEffectSlot(
+    kind: EffectSlot["kind"],
+    create: () => EffectSlot,
+  ): EffectSlot {
     const index = this.#hookIndex++;
     const existingSlot = this.#slots[index];
 
@@ -59,7 +75,7 @@ export class HookRuntime implements HookContext {
       return slot;
     }
 
-    if (existingSlot.kind !== "effect") {
+    if (existingSlot.kind !== kind) {
       throw new Error("Hook type changed at this position.");
     }
 
@@ -99,6 +115,10 @@ export class HookRuntime implements HookContext {
     this.#pendingEffects.add(slot);
   }
 
+  enqueueLayoutEffect(slot: EffectSlot): void {
+    this.#pendingLayoutEffects.add(slot);
+  }
+
   render<T>(render: () => T): T {
     this.#hookIndex = 0;
 
@@ -125,41 +145,73 @@ export class HookRuntime implements HookContext {
     this.#committingEffects = true;
 
     try {
-      while (this.#pendingEffects.size > 0) {
-        const pending = [...this.#pendingEffects];
-        this.#pendingEffects.clear();
+      while (this.#pendingLayoutEffects.size > 0) {
+        const pending = [...this.#pendingLayoutEffects];
+        this.#pendingLayoutEffects.clear();
 
         for (const slot of pending) {
-          if (slot.active) {
-            slot.active = false;
-            const cleanup = slot.cleanup;
-            slot.cleanup = undefined;
-            cleanup?.();
-          }
-
-          slot.active = true;
-
-          try {
-            const cleanup = slot.effect();
-            if (typeof cleanup === "function") {
-              slot.cleanup = cleanup;
-            }
-          } catch (error) {
-            slot.active = false;
-            throw error;
-          }
+          this.#commitEffect(slot);
         }
       }
     } finally {
       this.#committingEffects = false;
+      this.#schedulePassiveEffects();
+    }
+  }
+
+  #schedulePassiveEffects(): void {
+    if (this.#passiveEffectsScheduled || this.#pendingEffects.size === 0) {
+      return;
+    }
+
+    this.#passiveEffectsScheduled = true;
+
+    scheduleAfterPaint(() => {
+      this.#passiveEffectsScheduled = false;
+
+      const pending = [...this.#pendingEffects];
+      this.#pendingEffects.clear();
+
+      try {
+        for (const slot of pending) {
+          this.#commitEffect(slot);
+        }
+      } finally {
+        this.#schedulePassiveEffects();
+      }
+    });
+  }
+
+  #commitEffect(slot: EffectSlot): void {
+    if (slot.active) {
+      slot.active = false;
+      const cleanup = slot.cleanup;
+      slot.cleanup = undefined;
+      cleanup?.();
+    }
+
+    slot.active = true;
+
+    try {
+      const cleanup = slot.effect();
+      if (typeof cleanup === "function") {
+        slot.cleanup = cleanup;
+      }
+    } catch (error) {
+      slot.active = false;
+      throw error;
     }
   }
 
   disconnect(): void {
     this.#pendingEffects.clear();
+    this.#pendingLayoutEffects.clear();
 
     for (const slot of this.#slots) {
-      if (slot?.kind === "effect" && slot.active) {
+      if (
+        (slot?.kind === "effect" || slot?.kind === "layout-effect") &&
+        slot.active
+      ) {
         slot.active = false;
         const cleanup = slot.cleanup;
         slot.cleanup = undefined;
