@@ -34,6 +34,8 @@ export class HookRuntime implements HookContext {
   #committingEffects = false;
   #hooks: Hooks;
   #passiveEffectsScheduled = false;
+  #updateScheduled = false;
+  #updateGeneration = 0;
 
   constructor(requestUpdate: () => void, isConnected: () => boolean) {
     this.#requestUpdate = requestUpdate;
@@ -128,7 +130,20 @@ export class HookRuntime implements HookContext {
   }
 
   requestUpdate(): void {
-    this.#requestUpdate();
+    if (this.#updateScheduled) return;
+
+    this.#updateScheduled = true;
+    const generation = this.#updateGeneration;
+
+    queueMicrotask(() => {
+      if (generation !== this.#updateGeneration) return;
+
+      this.#updateScheduled = false;
+
+      if (this.#isConnected()) {
+        this.#requestUpdate();
+      }
+    });
   }
 
   enqueueEffect(slot: EffectSlot): void {
@@ -224,6 +239,8 @@ export class HookRuntime implements HookContext {
   }
 
   disconnect(): void {
+    this.#updateGeneration += 1;
+    this.#updateScheduled = false;
     this.#pendingEffects.clear();
     this.#pendingLayoutEffects.clear();
 

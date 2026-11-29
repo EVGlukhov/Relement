@@ -19,7 +19,10 @@ const { createRoot, useState, useActionState } =
 
 const mount = createMount(createRoot);
 
-test("gives each function component its own state", () => {
+const flushUpdates = (): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, 0));
+
+test("gives each function component its own state", async () => {
   function Counter() {
     const [count, setCount] = useState(0);
 
@@ -50,6 +53,7 @@ test("gives each function component its own state", () => {
   assert.equal(buttons[1].textContent, "0");
 
   buttons[0].click();
+  await flushUpdates();
 
   const updatedButtons = queryAllDeep<HTMLButtonElement>(host, "button");
 
@@ -57,7 +61,7 @@ test("gives each function component its own state", () => {
   assert.equal(updatedButtons[1].textContent, "0");
 });
 
-test("preserves child state when its parent rerenders", () => {
+test("preserves child state when its parent rerenders", async () => {
   let rerenderParent = (): void => {};
 
   function Counter() {
@@ -86,6 +90,7 @@ test("preserves child state when its parent rerenders", () => {
 
   queryDeep<HTMLButtonElement>(host, "button")?.click();
   rerenderParent();
+  await flushUpdates();
 
   assert.equal(
     queryDeep<HTMLParagraphElement>(host, "p")?.textContent,
@@ -95,7 +100,7 @@ test("preserves child state when its parent rerenders", () => {
   assert.ok(queryDeep(host, "r-counter"));
 });
 
-test("preserves keyed component state when siblings reorder", () => {
+test("preserves keyed component state when siblings reorder", async () => {
   function KeyedCounter({ id }: { id: string }) {
     const [count, setCount] = useState(0);
 
@@ -130,6 +135,7 @@ test("preserves keyed component state when siblings reorder", () => {
   counters[1].click();
 
   queryDeep<HTMLButtonElement>(host, "main > button")?.click();
+  await flushUpdates();
 
   assert.equal(
     queryDeep<HTMLButtonElement>(host, '[data-counter="a"]')?.textContent,
@@ -187,6 +193,7 @@ test("tracks pending state and result for an async form action", async () => {
   form.requestSubmit();
 
   assert.equal(defaultPrevented, true);
+  await flushUpdates();
 
   assert.equal(
     queryDeep<HTMLParagraphElement>(host, "p")?.textContent,
@@ -197,6 +204,7 @@ test("tracks pending state and result for an async form action", async () => {
   resolveAction("saved");
   await actionResult;
   await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  await flushUpdates();
 
   assert.equal(
     queryDeep<HTMLParagraphElement>(host, "p")?.textContent,
@@ -234,6 +242,10 @@ test("does not call a form action when native validation fails", () => {
 
 test("shows validation errors and skips the action when validation fails", async () => {
   let actionCalled = false;
+  const validationResolvers: (() => void)[] = [];
+  const validationResult = new Promise<void>((resolve) => {
+    validationResolvers.push(resolve);
+  });
 
   function ValidatedForm() {
     const [state, formAction, isPending, errors] = useActionState(
@@ -242,12 +254,15 @@ test("shows validation errors and skips the action when validation fails", async
         return "Submitted";
       },
       "Ready",
-      () => ({
-        fields: {
-          email: ["Enter a valid email", "This email is already used"],
-        },
-        form: ["Please fix the highlighted fields"],
-      }),
+      async () => {
+        await validationResult;
+        return {
+          fields: {
+            email: ["Enter a valid email", "This email is already used"],
+          },
+          form: ["Please fix the highlighted fields"],
+        };
+      },
     );
 
     return (
@@ -272,13 +287,17 @@ test("shows validation errors and skips the action when validation fails", async
   assert.ok(form);
 
   form.requestSubmit();
+  await flushUpdates();
 
+  const resolveValidation = validationResolvers.pop();
+  assert.ok(resolveValidation);
   assert.equal(
     queryDeep<HTMLParagraphElement>(host, "[data-pending]")?.textContent,
     "yes",
   );
 
-  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  resolveValidation();
+  await flushUpdates();
 
   assert.equal(actionCalled, false);
   assert.equal(
@@ -303,13 +322,17 @@ test("shows validation errors and skips the action when validation fails", async
 
 test("runs live validation for native field events", async () => {
   let validationCount = 0;
+  const validationResolvers: (() => void)[] = [];
 
   function LiveValidatedForm() {
     const [, formAction, isPending, errors, validation] = useActionState(
       (_previousState: string) => "Submitted",
       "Ready",
-      () => {
+      async () => {
         validationCount++;
+        await new Promise<void>((resolve) => {
+          validationResolvers.push(resolve);
+        });
         return {
           fields: { email: ["Invalid email"] },
           form: [],
@@ -345,6 +368,7 @@ test("runs live validation for native field events", async () => {
     );
 
     assert.equal(validationCount, index + 1);
+    await flushUpdates();
 
     assert.equal(
       queryDeep<HTMLParagraphElement>(host, "[data-validating]")?.textContent,
@@ -356,7 +380,10 @@ test("runs live validation for native field events", async () => {
       "no",
     );
 
-    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    const resolveValidation = validationResolvers.pop();
+    assert.ok(resolveValidation);
+    resolveValidation();
+    await flushUpdates();
 
     assert.equal(
       queryDeep<HTMLParagraphElement>(host, "[data-validating]")?.textContent,

@@ -2,6 +2,7 @@ import { Window } from "happy-dom";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { useLayoutEffect, useMemo } from "../src/index.js";
+import { HookRuntime } from "../src/hooks/runtime.js";
 
 const dom = new Window();
 
@@ -20,7 +21,10 @@ const noop = (): void => {};
 const flushEffects = (): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, 0));
 
-test("keeps state separate between element instances", () => {
+const flushUpdates = (): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, 0));
+
+test("keeps state separate between element instances", async () => {
   defineElement("x-counter-test", () => {
     const [count, setCount] = useState(0);
     const button = document.createElement("button");
@@ -41,29 +45,28 @@ test("keeps state separate between element instances", () => {
   const button = first.shadowRoot?.querySelector("button");
   assert.ok(button);
   button.click();
-
+  await flushUpdates();
   assert.equal(first.shadowRoot?.textContent, "1");
   assert.equal(second.shadowRoot?.textContent, "0");
 });
 
 test("throws when the hook count changes between renders", () => {
-  let revealExtraState = noop;
+  const runtime = new HookRuntime(noop, () => true);
+  let revealExtraState = false;
+  const render = (): HTMLElement => {
+    useState(false);
 
-  defineElement("x-hook-count-test", () => {
-    const [revealed, setRevealed] = useState(false);
-    revealExtraState = () => setRevealed(true);
-
-    if (revealed) {
+    if (revealExtraState) {
       useState(0);
     }
 
     return document.createElement("span");
-  });
+  };
 
-  const element = document.createElement("x-hook-count-test");
-  document.body.replaceChildren(element);
+  runtime.render(render);
+  revealExtraState = true;
 
-  assert.throws(revealExtraState, /number of hooks changed/);
+  assert.throws(() => runtime.render(render), /number of hooks changed/);
 });
 
 test("runs effects when dependencies change and cleans up on disconnect", async () => {
@@ -103,6 +106,7 @@ test("runs effects when dependencies change and cleans up on disconnect", async 
 
   setCount(1);
   assert.deepEqual(events, ["effect:0"]);
+  await flushUpdates();
   await flushEffects();
   assert.deepEqual(events, ["effect:0", "cleanup:0", "effect:1"]);
 
@@ -149,11 +153,12 @@ test("runs effects after every render when dependencies are omitted", async () =
 
   increment();
   assert.deepEqual(events, ["effect:0"]);
+  await flushUpdates();
   await flushEffects();
   assert.deepEqual(events, ["effect:0", "cleanup:0", "effect:1"]);
 });
 
-test("preserves a ref between renders without rerendering on mutation", () => {
+test("preserves a ref between renders without rerendering on mutation", async () => {
   let savedRef: { current: number } | undefined;
   let forceRender = noop;
 
@@ -181,32 +186,34 @@ test("preserves a ref between renders without rerendering on mutation", () => {
   assert.equal(element.shadowRoot?.textContent, "0:0");
 
   forceRender();
+  await flushUpdates();
 
   assert.equal(element.shadowRoot?.textContent, "1:5");
   assert.strictEqual(savedRef, firstRef);
 });
 
 test("throws when hook type changes at the same position", () => {
-  let changeHookType = noop;
+  const runtime = new HookRuntime(noop, () => true);
+  let changeHookType = false;
+  const render = (): HTMLElement => {
+    useState(true);
 
-  defineElement("x-hook-type-test", () => {
-    const [usesState, setUsesState] = useState(true);
-
-    changeHookType = () => setUsesState(false);
-
-    if (usesState) {
-      useState(0);
-    } else {
+    if (changeHookType) {
       useRef(0);
+    } else {
+      useState(0);
     }
 
     return document.createElement("span");
-  });
+  };
 
-  const element = document.createElement("x-hook-type-test");
-  document.body.appendChild(element);
+  runtime.render(render);
+  changeHookType = true;
 
-  assert.throws(changeHookType, /Hook type changed at this position/);
+  assert.throws(
+    () => runtime.render(render),
+    /Hook type changed at this position/,
+  );
 });
 
 test("renders defineElement inside an open shadow root", () => {
@@ -262,6 +269,7 @@ test("runs layout effects after DOM updates and before effects", async () => {
   assert.deepEqual(events, ["layout:0", "effect:0"]);
 
   setCount(1);
+  await flushUpdates();
   assert.deepEqual(events, [
     "layout:0",
     "effect:0",
@@ -283,7 +291,7 @@ test("runs layout effects after DOM updates and before effects", async () => {
   assert.deepEqual(events.slice(-2), ["layout-cleanup:1", "effect-cleanup:1"]);
 });
 
-test("memoizes a value until dependencies change", () => {
+test("memoizes a value until dependencies change", async () => {
   const values: { count: number }[] = [];
   let factoryCalls = 0;
   let setCount: (value: number) => void = noop;
@@ -314,12 +322,49 @@ test("memoizes a value until dependencies change", () => {
   assert.equal(factoryCalls, 1);
 
   setUnrelated(1);
+  await flushUpdates();
   assert.equal(factoryCalls, 1);
   assert.equal(values[0], values[1]);
   assert.equal(element.shadowRoot?.textContent, "0:1");
 
   setCount(1);
+  await flushUpdates();
   assert.equal(factoryCalls, 2);
   assert.notEqual(values[1], values[2]);
   assert.equal(element.shadowRoot?.textContent, "1:1");
+});
+
+test("batches multiple state updates into one render", async () => {
+  let setFirst: (value: number) => void = noop;
+  let setSecond: (value: number) => void = noop;
+  let renders = 0;
+
+  defineElement("x-batched-updates-test", () => {
+    renders += 1;
+
+    const [first, updateFirst] = useState(0);
+    setFirst = updateFirst;
+
+    const [second, updateSecond] = useState(0);
+    setSecond = updateSecond;
+
+    const span = document.createElement("span");
+    span.textContent = `${first}:${second}`;
+    return span;
+  });
+
+  const element = document.createElement("x-batched-updates-test");
+  document.body.appendChild(element);
+
+  assert.equal(renders, 1);
+
+  setFirst(1);
+  setSecond(2);
+
+  assert.equal(renders, 1);
+
+  await flushUpdates();
+
+  assert.equal(renders, 2);
+  assert.equal(element.shadowRoot?.textContent, "1:2");
 });
