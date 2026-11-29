@@ -36,7 +36,7 @@ async function getFiles(directory) {
 
 const sourceFiles = [];
 
-for (const directory of ["src", "examples", "test", "docs/app"]) {
+for (const directory of ["src", "examples", "test"]) {
   sourceFiles.push(...(await getFiles(join(projectRoot, directory))));
 }
 

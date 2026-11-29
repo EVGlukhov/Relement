@@ -1,4 +1,4 @@
-import { createRoot } from "../../src/index.js";
+import { createRoot } from "@jgluhov/relement";
 import { App } from "./components/App/index.js";
 import { topics } from "./docs-content.js";
 

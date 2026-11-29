@@ -26,7 +26,7 @@ export const topics: readonly DocTopic[] = [
     title: "Quick start",
     lead:
       "Create a starter project with the Relement CLI, install its dependencies, and start the development server.",
-    example: String.raw`npx @jgluhov/relement create my-app
+    example: String.raw`npx @jgluhov/relement-cli create my-app
 cd my-app
 npm install
 npm run dev`,

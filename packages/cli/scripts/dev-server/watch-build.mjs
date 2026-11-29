@@ -94,7 +94,12 @@ watcher.on("error", (error) => {
 logBanner();
 logInfo(`Starting build in ${watchRoot}`);
 
-const { server, notifyUpdate } = createHttpServer(projectRoot, config);
+const serverConfig = {
+  ...config,
+  root: ".",
+  html: "dist/index.html",
+};
+const { server, notifyUpdate } = createHttpServer(projectRoot, serverConfig);
 
 /** @param {NodeJS.ErrnoException} error */
 function handleServerError(error) {

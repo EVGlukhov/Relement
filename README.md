@@ -119,7 +119,7 @@ Custom client-side validation does not replace server-side validation.
 ## Create a project
 
 ```sh
-npx @jgluhov/relement create my-app
+npx @jgluhov/relement-cli create my-app
 cd my-app
 npm install
 npm run dev
@@ -132,11 +132,24 @@ npm run build
 npm run preview
 ```
 
+## Workspace packages
+
+- `packages/relement` contains the public runtime package.
+- `packages/cli` contains the project generator and build tooling.
+- `packages/docs` contains the documentation site.
+
 ## Contributing
 
 ```sh
 git clone https://github.com/EVGlukhov/Relement.git
 cd Relement
 npm ci
+npm run lint
+npm run typecheck
 npm test
+npm run test:browser
+npm run build:docs
 ```
+
+Run `npm run dev` to serve the documentation locally. The server uses port 3000
+by default and tries the next available port if needed.

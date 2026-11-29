@@ -21,11 +21,7 @@
     "examples/**/*.ts",
     "examples/**/*.tsx",
     "test/**/*.ts",
-    "test/**/*.tsx",
-    "docs/app/**/*.d.ts",
-    "docs/app/**/*.tsx",
-    "relement.config.ts",
-    "scripts/dev-server/**/*.ts"
+    "test/**/*.tsx"
   ],
   "exclude": ["dist", "node_modules"]
 }

@@ -1,4 +1,4 @@
-import { useState } from "../../../../src/index.js";
+import { useState } from "@jgluhov/relement";
 import styles from "./styles.module.css";
 
 type CodeExampleProps = {

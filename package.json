@@ -1,79 +1,28 @@
 {
-  "name": "@jgluhov/relement",
-  "version": "0.1.0",
-  "description": "A lightweight JavaScript UI framework built on native Custom Elements.",
-  "license": "ISC",
-  "author": {
-    "name": "Evgeny Glukhov",
-    "url": "https://github.com/EVGlukhov"
-  },
-  "publishConfig": {
-    "access": "public"
-  },
+  "name": "relement-monorepo",
+  "private": true,
   "type": "module",
-  "homepage": "https://github.com/EVGlukhov/Relement#readme",
-  "bugs": {
-    "url": "https://github.com/EVGlukhov/Relement/issues"
-  },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/EVGlukhov/Relement.git"
-  },
-  "scripts": {
-    "build": "tsc && node scripts/build-css-modules.mjs",
-    "build:dev": "npm run build && node scripts/dev-server/inject-hmr.mjs",
-    "build:docs": "npm run build && node scripts/build-docs.mjs",
-    "dev": "node scripts/dev-server/watch-build.mjs",
-    "typecheck": "tsc --noEmit",
-    "test": "npm run build && node --test dist/test/*.test.js",
-    "lint": "oxlint",
-    "lint:fix": "oxlint --fix",
-    "prepack": "npm run build",
-    "test:browser": "playwright test"
-  },
-  "files": [
-    "dist/src",
-    "bin",
-    "scripts/cli",
-    "scripts/logger.mjs",
-    "scripts/dev-server",
-    "templates/relement/package.json",
-    "templates/relement/relement.config.js",
-    "templates/relement/tsconfig.json",
-    "templates/relement/index.html",
-    "templates/relement/src"
+  "workspaces": [
+    "packages/*"
   ],
-  "bin": {
-    "relement": "bin/relement.mjs"
-  },
-  "main": "./dist/src/index.js",
-  "types": "./dist/src/index.d.ts",
-  "exports": {
-    ".": {
-      "types": "./dist/src/index.d.ts",
-      "import": "./dist/src/index.js"
-    },
-    "./jsx-runtime": {
-      "types": "./dist/src/jsx/jsx-runtime.d.ts",
-      "import": "./dist/src/jsx/jsx-runtime.js"
-    },
-    "./internal/css-modules": {
-      "types": "./dist/src/styles/css-modules.d.ts",
-      "import": "./dist/src/styles/css-modules.js"
-    }
+  "scripts": {
+    "build": "npm run build --workspace @jgluhov/relement",
+    "build:docs": "npm run build --workspace @jgluhov/relement && npm run build:docs --workspace @jgluhov/relement-docs",
+    "dev": "npm run build --workspace @jgluhov/relement && npm run dev --workspace @jgluhov/relement-docs",
+    "lint": "oxlint packages",
+    "test": "npm run test --workspace @jgluhov/relement",
+    "test:browser": "npm run test:browser --workspace @jgluhov/relement",
+    "typecheck": "npm run build --workspace @jgluhov/relement && npm run typecheck --workspaces --if-present"
   },
   "devDependencies": {
-    "@babel/core": "^8.1.3",
     "@playwright/test": "^1.65.1",
     "@types/node": "^26.6.6",
-    "happy-dom": "^21.0.4",
-    "oxlint": "^1.95.0",
-    "typescript": "^7.0.2"
-  },
-  "dependencies": {
     "dotenv": "^18.0.10",
     "esbuild": "^0.28.2",
+    "happy-dom": "^21.0.4",
+    "oxlint": "^1.95.0",
     "postcss": "^8.5.33",
-    "postcss-modules": "^9.1.4"
+    "postcss-modules": "^9.1.4",
+    "typescript": "^7.0.2"
   }
 }

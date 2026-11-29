@@ -12,6 +12,7 @@
     "@jgluhov/relement": "^0.1.0"
   },
   "devDependencies": {
+    "@jgluhov/relement-cli": "^0.1.0",
     "typescript": "^7.0.2"
   }
 }
