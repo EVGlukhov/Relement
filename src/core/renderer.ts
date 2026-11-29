@@ -5,20 +5,62 @@ import { getCSSForClassNames } from "../styles/css-modules.js";
 import { getHotComponentId, subscribeToHotComponent } from "../hmr.js";
 import { getGlobalStyles } from "../styles/global-styles.js";
 import { Suspense } from "../async/suspense.js";
-import { ErrorBoundary, type ErrorBoundaryProps } from "./error-boundary.js";
+import { ErrorBoundary } from "./error-boundary.js";
 import { Portal, type PortalTarget } from "./portal.js";
+import {
+  isErrorFallback,
+  isEventHandler,
+  isFormAction,
+  isFragment,
+  isPortalTarget,
+  isPromiseLike,
+  isStyleObject,
+} from "./type-guards.js";
 
 const nodeKeys = new WeakMap<Node, VNodeKey>();
+const selectDefaultValues = new WeakMap<
+  HTMLSelectElement,
+  ReadonlySet<string>
+>();
 
 interface PortalState {
   target: PortalTarget;
   container: HTMLElement;
 }
+interface SuspenseBoundary {
+  suspend(promise: PromiseLike<unknown>): void;
+}
 
+interface FunctionComponentHost extends HTMLElement {
+  matchesComponent(component: FunctionComponent): boolean;
+  updateComponent(
+    component: FunctionComponent,
+    renderComponent: () => VNodeChild,
+    suspenseBoundary?: SuspenseBoundary,
+    errorBoundary?: ErrorBoundaryContext,
+    props?: Readonly<Record<string, unknown>>,
+  ): void;
+}
+
+interface ErrorBoundaryContext {
+  capture(error: unknown): void;
+}
+
+const elementProps = new WeakMap<
+  HTMLElement,
+  Readonly<Record<string, unknown>>
+>();
 const portalStates = new WeakMap<Comment, PortalState>();
 const portalContainers = new WeakSet<HTMLElement>();
+const formActionListeners = new WeakMap<HTMLFormElement, EventListener>();
 
 const componentHostTags = new Set<string>();
+
+function isFunctionComponentHost(
+  node: Node | undefined,
+): node is FunctionComponentHost {
+  return node instanceof HTMLElement && componentHostTags.has(node.localName);
+}
 
 function getChildKey(child: VNodeChild): VNodeKey | undefined {
   if (child instanceof Node || typeof child !== "object" || child === null) {
@@ -46,73 +88,6 @@ function getComponentTag(component: FunctionComponent): string {
     .replace(/^-+|-+$/g, "");
 
   return `r-${name || "anonymous"}`;
-}
-
-const elementProps = new WeakMap<
-  HTMLElement,
-  Readonly<Record<string, unknown>>
->();
-
-interface SuspenseBoundary {
-  suspend(promise: PromiseLike<unknown>): void;
-}
-
-interface FunctionComponentHost extends HTMLElement {
-  matchesComponent(component: FunctionComponent): boolean;
-  updateComponent(
-    component: FunctionComponent,
-    renderComponent: () => VNodeChild,
-    suspenseBoundary?: SuspenseBoundary,
-    errorBoundary?: ErrorBoundaryContext,
-    props?: Readonly<Record<string, unknown>>,
-  ): void;
-}
-
-interface ErrorBoundaryContext {
-  capture(error: unknown): void;
-}
-
-function isFragment(child: VNodeChild): child is VNode {
-  return (
-    typeof child === "object" &&
-    child !== null &&
-    !(child instanceof Node) &&
-    (child as VNode).type === Fragment
-  );
-}
-
-function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
-  return (
-    value !== null &&
-    (typeof value === "object" || typeof value === "function") &&
-    "then" in value &&
-    typeof value.then === "function"
-  );
-}
-
-function isErrorFallback(
-  value: unknown,
-): value is ErrorBoundaryProps["fallback"] {
-  return typeof value === "function";
-}
-
-function isFunctionComponentHost(
-  node: Node | undefined,
-): node is FunctionComponentHost {
-  return node instanceof HTMLElement && componentHostTags.has(node.localName);
-}
-
-function isStyleObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isPortalTarget(value: unknown): value is PortalTarget {
-  return (
-    value instanceof HTMLElement ||
-    (value instanceof Node &&
-      value.nodeType === Node.DOCUMENT_FRAGMENT_NODE &&
-      "host" in value)
-  );
 }
 
 function disposePortals(node: Node): void {
@@ -143,6 +118,33 @@ function toCssPropertyName(name: string): string {
     : name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
 }
 
+function updateFormAction(
+  form: HTMLFormElement,
+  previousValue: unknown,
+  value: unknown,
+): boolean {
+  if (typeof previousValue === "function") {
+    const previousListener = formActionListeners.get(form);
+
+    if (previousListener) {
+      form.removeEventListener("submit", previousListener);
+      formActionListeners.delete(form);
+    }
+  }
+
+  if (!isFormAction(value)) return false;
+
+  const listener: EventListener = (event) => {
+    event.preventDefault();
+    value(new FormData(form));
+  };
+
+  formActionListeners.set(form, listener);
+  form.addEventListener("submit", listener);
+
+  return true;
+}
+
 function updateInlineStyles(
   element: HTMLElement,
   previousValue: unknown,
@@ -171,6 +173,64 @@ function updateInlineStyles(
   }
 }
 
+function updateSelectValue(select: HTMLSelectElement, value: unknown): void {
+  const isArray = Array.isArray(value);
+
+  if (select.multiple !== isArray) {
+    throw new TypeError(
+      "A single select requires a scalar value; a multiple select requires an array.",
+    );
+  }
+
+  const values = new Set(
+    (isArray ? value : [value]).map((item) => String(item)),
+  );
+
+  for (const option of Array.from(select.options)) {
+    option.selected = values.has(option.value);
+  }
+}
+
+function updateSelectDefaultValue(
+  select: HTMLSelectElement,
+  value: unknown,
+): void {
+  const isArray = Array.isArray(value);
+
+  if (select.multiple !== isArray) {
+    throw new TypeError(
+      "A single select requires a scalar defaultValue; a multiple select requires an array.",
+    );
+  }
+
+  const values = new Set(
+    (isArray ? value : [value]).map((item) => String(item)),
+  );
+
+  const previousValues = selectDefaultValues.get(select);
+  const valuesChanged =
+    previousValues === undefined ||
+    previousValues.size !== values.size ||
+    [...values].some((item) => !previousValues.has(item));
+
+  for (const option of Array.from(select.options)) {
+    const selected = values.has(option.value);
+    option.defaultSelected = selected;
+
+    if (selected) {
+      option.setAttribute("selected", "");
+    } else {
+      option.removeAttribute("selected");
+    }
+
+    if (valuesChanged) {
+      option.selected = selected;
+    }
+  }
+
+  selectDefaultValues.set(select, values);
+}
+
 function updateDOMProperty(
   element: HTMLElement,
   name: string,
@@ -178,11 +238,12 @@ function updateDOMProperty(
 ): boolean {
   let propertyValue: unknown;
 
-  if (name === "value" && "value" in element) {
+  if ((name === "value" || name === "defaultValue") && name in element) {
     propertyValue = value === null || value === undefined ? "" : String(value);
   } else if (
     [
       "checked",
+      "defaultChecked",
       "selected",
       "disabled",
       "multiple",
@@ -278,8 +339,41 @@ function updateElementProps(
 
     if (Object.is(oldValue, value)) continue;
 
+    if (
+      element.localName === "input" &&
+      String(props.type ?? "").toLowerCase() === "file" &&
+      (name === "value" || name === "defaultValue") &&
+      value !== null &&
+      value !== undefined &&
+      String(value) !== ""
+    ) {
+      throw new TypeError(
+        `Cannot set a non-empty "${name}" on an <input type="file">.`,
+      );
+    }
+
     if (name === "style") {
       updateInlineStyles(element, oldValue, value);
+      continue;
+    }
+
+    if (name === "action" && element.localName === "form") {
+      if (updateFormAction(element as HTMLFormElement, oldValue, value)) {
+        continue;
+      }
+    }
+
+    if (name === "defaultValue" && element.localName === "select") {
+      continue;
+    }
+
+    if (name === "defaultSelected" && element.localName === "option") {
+      if (value) {
+        element.setAttribute("selected", "");
+      } else {
+        element.removeAttribute("selected");
+      }
+
       continue;
     }
 
@@ -429,13 +523,36 @@ function reconcileChild(
       : document.createElement(vnode.type);
 
   updateElementProps(element, vnode.props);
+
+  const children =
+    element.localName === "textarea" &&
+    vnode.children.length === 0 &&
+    vnode.props.defaultValue !== null &&
+    vnode.props.defaultValue !== undefined
+      ? [String(vnode.props.defaultValue)]
+      : vnode.children;
+
   reconcileChildren(
     element,
-    vnode.children,
+    children,
     undefined,
     suspenseBoundary,
     errorBoundary,
   );
+
+  if (element.localName === "select") {
+    const select = element as HTMLSelectElement;
+    const defaultValue = vnode.props.defaultValue;
+    const value = vnode.props.value;
+
+    if (defaultValue !== null && defaultValue !== undefined) {
+      updateSelectDefaultValue(select, defaultValue);
+    }
+
+    if (value !== null && value !== undefined) {
+      updateSelectValue(select, value);
+    }
+  }
 
   return element;
 }
@@ -729,8 +846,4 @@ function ensureComponentHost(component: FunctionComponent): string {
   componentHostTags.add(tag);
 
   return tag;
-}
-
-function isEventHandler(value: unknown): value is EventListener {
-  return typeof value === "function";
 }

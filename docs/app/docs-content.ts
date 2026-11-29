@@ -234,6 +234,62 @@ function Counter() {
     ],
   },
   {
+    id: "native-first-forms",
+    group: "Browser platform",
+    title: "Native-first forms",
+    lead:
+      "Use native form controls, browser constraint validation, and FormData. Relement adds function-valued form actions and an optional async action-state and validation hook.",
+    example: String.raw`import { useActionState } from "@jgluhov/relement";
+
+function SignupForm() {
+  const [message, action, isPending, errors, validation] = useActionState(
+    async (_previousMessage, formData) => {
+      const email = formData.get("email");
+      return "Saved " + String(email ?? "");
+    },
+    "",
+    (formData) => {
+      const email = formData.get("email");
+      const fields: Record<string, string[]> = {};
+
+      if (typeof email !== "string" || !email.includes("@")) {
+        fields.email = ["Enter a valid email address."];
+      }
+
+      return { fields, form: [] };
+    },
+  );
+
+  return (
+    <form action={action}>
+      <label>
+        Email
+        <input
+          name="email"
+          type="email"
+          required
+          onInput={validation.onInput}
+          onBlur={validation.onBlur}
+        />
+      </label>
+      <p>{errors.fields.email?.join(" ")}</p>
+      <p>{errors.form.join(" ")}</p>
+      {validation.isValidating && <p>Checking...</p>}
+      <button disabled={isPending}>Submit</button>
+      <output>{message}</output>
+    </form>
+  );
+}`,
+    notes: [
+      "A function passed to form action receives the form's native FormData. The browser runs constraint validation, such as required and type=email, before dispatching submit.",
+      "useActionState(action, initialState, validator?) returns [state, formAction, isPending, errors, validationHandlers]. The action receives (previousState, formData) and may return a value or a promise.",
+      "The optional validator receives FormData and returns { fields: Record<string, string[]>, form: string[] }, synchronously or asynchronously. Any non-empty error list prevents the action from running.",
+      "validationHandlers.onInput, onChange, and onBlur each validate the current form data. validationHandlers.isValidating reports whether that validation is pending.",
+      "Use value and checked for controlled controls; use defaultValue and defaultChecked for native initial and reset values. A single select takes a scalar value; a multiple select takes an array.",
+      "A non-empty value or defaultValue on input type=file throws a TypeError. Client-side validation is for user experience and does not replace server-side validation.",
+    ],
+  },
+  {
     id: "shadow-dom",
     group: "Browser platform",
     title: "Shadow DOM boundaries",
@@ -336,6 +392,8 @@ npm run preview`,
       "useState(initialValue) — store state per component instance.",
       "useEffect(effect, dependencies?) — run effects and optional cleanup.",
       "useRef(initialValue) — keep a stable mutable value.",
+      "useActionState(action, initialState, validator?) — manage form action state, pending status, validation errors, and live validation handlers.",
+      "FormAction, FormActionFn, FormValidator, FormValidationErrors, and FormValidationHandlers — types for native-first form actions and validation.",
       "defineElement(name, render, attributes?) — register a native Custom Element.",
       "VNodeChild — type for supported renderable children.",
     ],

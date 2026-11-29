@@ -1,6 +1,7 @@
 import { Window } from "happy-dom";
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createMount, queryAllDeep, queryDeep } from "./helpers/dom.js";
 
 const dom = new Window();
 
@@ -9,31 +10,14 @@ Object.assign(globalThis, {
   HTMLElement: dom.HTMLElement,
   Node: dom.Node,
   customElements: dom.customElements,
+  Event: dom.window.Event,
+  FormData: dom.window.FormData,
 });
 
-const { createRoot, useState } = await import("../src/index.js");
+const { createRoot, useState, useActionState } =
+  await import("../src/index.js");
 
-function queryAllDeep<T extends Element>(
-  root: ParentNode,
-  selector: string,
-): T[] {
-  const results = Array.from(root.querySelectorAll<T>(selector));
-
-  for (const element of root.querySelectorAll<HTMLElement>("*")) {
-    if (element.shadowRoot) {
-      results.push(...queryAllDeep<T>(element.shadowRoot, selector));
-    }
-  }
-
-  return results;
-}
-
-function queryDeep<T extends Element>(
-  root: ParentNode,
-  selector: string,
-): T | undefined {
-  return queryAllDeep<T>(root, selector)[0];
-}
+const mount = createMount(createRoot);
 
 test("gives each function component its own state", () => {
   function Counter() {
@@ -155,4 +139,326 @@ test("preserves keyed component state when siblings reorder", () => {
     queryDeep<HTMLButtonElement>(host, '[data-counter="b"]')?.textContent,
     "b: 2",
   );
+});
+
+test("tracks pending state and result for an async form action", async () => {
+  let resolveAction: ((value: string) => void) | undefined;
+  const actionResult = new Promise<string>((resolve) => {
+    resolveAction = resolve;
+  });
+
+  function ActionForm() {
+    const [message, formAction, isPending] = useActionState(
+      async (previousMessage: string, formData: FormData) => {
+        const result = await actionResult;
+        return `${previousMessage} ${formData.get("name")} ${result}`;
+      },
+      "Ready",
+    );
+
+    return (
+      <>
+        <p>{isPending ? "Saving..." : message}</p>
+        <form action={formAction}>
+          <input name="name" value="Ada" />
+        </form>
+      </>
+    );
+  }
+
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  createRoot(host).render(<ActionForm />);
+
+  assert.equal(
+    queryDeep<HTMLParagraphElement>(host, "p")?.textContent,
+    "Ready",
+  );
+
+  const form = queryDeep<HTMLFormElement>(host, "form");
+  assert.ok(form);
+
+  assert.equal(form.checkValidity(), true);
+  let defaultPrevented = false;
+  form.addEventListener("submit", (event) => {
+    defaultPrevented = event.defaultPrevented;
+  });
+
+  form.requestSubmit();
+
+  assert.equal(defaultPrevented, true);
+
+  assert.equal(
+    queryDeep<HTMLParagraphElement>(host, "p")?.textContent,
+    "Saving...",
+  );
+
+  assert.ok(resolveAction);
+  resolveAction("saved");
+  await actionResult;
+  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+  assert.equal(
+    queryDeep<HTMLParagraphElement>(host, "p")?.textContent,
+    "Ready Ada saved",
+  );
+
+  host.remove();
+});
+
+test("does not call a form action when native validation fails", () => {
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+
+  let actionCalled = false;
+
+  createRoot(host).render(
+    <form
+      action={() => {
+        actionCalled = true;
+      }}
+    >
+      <input name="email" required value="" />
+    </form>,
+  );
+
+  const form = host.querySelector("form");
+  assert.ok(form);
+
+  assert.equal(form.checkValidity(), false);
+  form.requestSubmit();
+
+  assert.equal(actionCalled, false);
+  host.remove();
+});
+
+test("shows validation errors and skips the action when validation fails", async () => {
+  let actionCalled = false;
+
+  function ValidatedForm() {
+    const [state, formAction, isPending, errors] = useActionState(
+      (_previousState: string, _formData: FormData) => {
+        actionCalled = true;
+        return "Submitted";
+      },
+      "Ready",
+      () => ({
+        fields: {
+          email: ["Enter a valid email", "This email is already used"],
+        },
+        form: ["Please fix the highlighted fields"],
+      }),
+    );
+
+    return (
+      <>
+        <p data-state>{state}</p>
+        <p data-pending>{isPending ? "yes" : "no"}</p>
+        <p data-field-errors>{errors.fields.email?.join(" | ")}</p>
+        <p data-form-errors>{errors.form.join(" | ")}</p>
+
+        <form action={formAction}>
+          <input name="email" value="not-an-email" />
+        </form>
+      </>
+    );
+  }
+
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  createRoot(host).render(<ValidatedForm />);
+
+  const form = queryDeep<HTMLFormElement>(host, "form");
+  assert.ok(form);
+
+  form.requestSubmit();
+
+  assert.equal(
+    queryDeep<HTMLParagraphElement>(host, "[data-pending]")?.textContent,
+    "yes",
+  );
+
+  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+  assert.equal(actionCalled, false);
+  assert.equal(
+    queryDeep<HTMLParagraphElement>(host, "[data-state]")?.textContent,
+    "Ready",
+  );
+  assert.equal(
+    queryDeep<HTMLParagraphElement>(host, "[data-pending]")?.textContent,
+    "no",
+  );
+  assert.equal(
+    queryDeep<HTMLParagraphElement>(host, "[data-field-errors]")?.textContent,
+    "Enter a valid email | This email is already used",
+  );
+  assert.equal(
+    queryDeep<HTMLParagraphElement>(host, "[data-form-errors]")?.textContent,
+    "Please fix the highlighted fields",
+  );
+
+  host.remove();
+});
+
+test("runs live validation for native field events", async () => {
+  let validationCount = 0;
+
+  function LiveValidatedForm() {
+    const [, formAction, isPending, errors, validation] = useActionState(
+      (_previousState: string) => "Submitted",
+      "Ready",
+      () => {
+        validationCount++;
+        return {
+          fields: { email: ["Invalid email"] },
+          form: [],
+        };
+      },
+    );
+
+    return (
+      <>
+        <p data-validating>{validation.isValidating ? "yes" : "no"}</p>
+        <p data-pending>{isPending ? "yes" : "no"}</p>
+        <p data-error>{errors.fields.email?.join()}</p>
+        <form action={formAction}>
+          <input
+            name="email"
+            onBlur={validation.onBlur}
+            onInput={validation.onInput}
+            onChange={validation.onChange}
+          />
+        </form>
+      </>
+    );
+  }
+
+  const { host } = mount(<LiveValidatedForm />);
+
+  const input = queryDeep<HTMLInputElement>(host, "input");
+  assert.ok(input);
+
+  for (const [index, eventName] of ["input", "change", "blur"].entries()) {
+    input.dispatchEvent(
+      new Event(eventName, { bubbles: true, cancelable: true }),
+    );
+
+    assert.equal(validationCount, index + 1);
+
+    assert.equal(
+      queryDeep<HTMLParagraphElement>(host, "[data-validating]")?.textContent,
+      "yes",
+    );
+
+    assert.equal(
+      queryDeep<HTMLParagraphElement>(host, "[data-pending]")?.textContent,
+      "no",
+    );
+
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+    assert.equal(
+      queryDeep<HTMLParagraphElement>(host, "[data-validating]")?.textContent,
+      "no",
+    );
+
+    assert.equal(
+      queryDeep<HTMLParagraphElement>(host, "[data-error]")?.textContent,
+      "Invalid email",
+    );
+  }
+
+  assert.equal(validationCount, 3);
+  host.remove();
+});
+
+test("selects a controlled value when its option is added later", () => {
+  const { host, root } = mount(
+    <select value="second">
+      <option value="first">First</option>
+    </select>,
+  );
+
+  const select = host.querySelector("select");
+  assert.ok(select);
+
+  root.render(
+    <select value="second">
+      <option value="first">First</option>
+      <option value="second">Second</option>
+    </select>,
+  );
+
+  assert.equal(select.value, "second");
+  host.remove();
+});
+
+test("resets to defaultValue when its option is added later", () => {
+  const { host, root } = mount(
+    <form>
+      <select defaultValue="second">
+        <option value="first">First</option>
+      </select>
+    </form>,
+  );
+
+  const form = host.querySelector("form");
+  const select = host.querySelector("select");
+  assert.ok(form);
+  assert.ok(select);
+
+  root.render(
+    <form>
+      <select defaultValue="second">
+        <option value="first">First</option>
+        <option value="second">Second</option>
+      </select>
+    </form>,
+  );
+
+  select.value = "first";
+  form.reset();
+
+  assert.equal(select.value, "second");
+  host.remove();
+});
+
+test("keeps controlled value and defaultValue separate for a select", () => {
+  const { host, root } = mount(
+    <form>
+      <select value="first" defaultValue="second">
+        <option value="first">First</option>
+        <option value="second">Second</option>
+      </select>
+    </form>,
+  );
+
+  const select = host.querySelector("select");
+  assert.ok(select);
+
+  const options = select.querySelectorAll("option");
+  assert.equal(select.value, "first");
+  assert.equal(options[0]?.defaultSelected, false);
+  assert.equal(options[1]?.defaultSelected, true);
+
+  select.value = "second";
+
+  root.render(
+    <form>
+      <select value="first" defaultValue="second">
+        <option value="first">First</option>
+        <option value="second">Second</option>
+      </select>
+    </form>,
+  );
+
+  const rerenderedSelect = host.querySelector("select");
+  assert.ok(rerenderedSelect);
+
+  const rerenderedOptions = rerenderedSelect.querySelectorAll("option");
+  assert.equal(rerenderedSelect.value, "first");
+  assert.equal(rerenderedOptions[1]?.defaultSelected, true);
+
+  host.remove();
 });
