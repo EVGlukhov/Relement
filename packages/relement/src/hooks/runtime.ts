@@ -3,6 +3,7 @@ import type {
   EffectSlot,
   HookContext,
   HookSlot,
+  MemoSlot,
   Hooks,
   RefSlot,
   StateSlot,
@@ -10,6 +11,7 @@ import type {
 import { createUseRef } from "./use-ref.js";
 import { createUseState } from "./use-state.js";
 import { createUseEffect, createUseLayoutEffect } from "./use-effect.js";
+import { createUseMemo } from "./use-memo.js";
 
 function scheduleAfterPaint(callback: () => void): void {
   if (typeof globalThis.requestAnimationFrame === "function") {
@@ -42,6 +44,7 @@ export class HookRuntime implements HookContext {
       useEffect: createUseEffect(this),
       useLayoutEffect: createUseLayoutEffect(this),
       useRef: createUseRef(this),
+      useMemo: createUseMemo(this),
     };
   }
 
@@ -98,6 +101,23 @@ export class HookRuntime implements HookContext {
 
     if (existingSlot.kind !== "ref") {
       throw new Error("Hook type changed at this position");
+    }
+
+    return existingSlot;
+  }
+
+  nextMemoSlot(create: () => MemoSlot): MemoSlot {
+    const index = this.#hookIndex++;
+    const existingSlot = this.#slots[index];
+
+    if (!existingSlot) {
+      const slot = create();
+      this.#slots[index] = slot;
+      return slot;
+    }
+
+    if (existingSlot.kind !== "memo") {
+      throw new Error("Hook type changed at this position.");
     }
 
     return existingSlot;

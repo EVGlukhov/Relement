@@ -12,6 +12,7 @@ export {
   useEffect,
   useState,
   useRef,
+  useMemo,
   useLayoutEffect,
 } from "./hooks/index.js";
 export { h } from "./jsx/jsx.js";

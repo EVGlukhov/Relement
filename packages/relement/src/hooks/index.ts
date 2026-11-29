@@ -21,3 +21,4 @@ export type {
   FormValidationHandlers,
   FormValidationErrors,
 } from "./use-form-validation.js";
+export { useMemo } from "./use-memo.js";

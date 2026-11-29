@@ -16,7 +16,7 @@ export const topics: readonly DocTopic[] = [
       "Relement is a lightweight TypeScript UI framework built on function components, hooks, native Custom Elements, and Shadow DOM.",
     notes: [
       "Write function components in TSX with checked component props.",
-      "Keep local state with useState, synchronize effects with useEffect, and store mutable values with useRef.",
+      "Keep local state with useState, synchronize effects with useEffect, memoize pure calculations with useMemo, and store mutable values with useRef.",
       "Use native Custom Elements and Shadow DOM as component boundaries.",
     ],
   },
@@ -153,7 +153,7 @@ function Counter() {
     group: "Build interfaces",
     title: "Effects with useEffect",
     lead:
-      "useEffect runs after rendering. Return a cleanup function to release resources before an effect runs again or when its component disconnects.",
+      "useEffect is deferred until the browser has had an opportunity to paint. Return a cleanup function to release resources before an effect runs again or when its component disconnects.",
     example: String.raw`useEffect(() => {
   const timer = window.setInterval(() => {
     setSeconds((value) => value + 1);
@@ -165,6 +165,43 @@ function Counter() {
       "An empty dependency list runs the effect once per connection.",
       "A dependency list reruns the effect when a dependency changes according to Object.is.",
       "Omitting the dependency list runs the effect after every render.",
+      "useLayoutEffect runs synchronously after the DOM is updated and before paint. Use it for layout measurement or adjustment; it runs before useEffect.",
+    ],
+  },
+  {
+    id: "memoization",
+    group: "Build interfaces",
+    title: "Memoized calculations with useMemo",
+    lead:
+      "useMemo caches the result of a pure calculation until one of its required dependencies changes according to Object.is.",
+    example: String.raw`import { useMemo } from "@jgluhov/relement";
+
+type Item = {
+  id: string;
+  title: string;
+};
+
+function SearchResults({ items, query }: {
+  items: readonly Item[];
+  query: string;
+}) {
+  const visibleItems = useMemo(
+    () => items.filter((item) => item.title.includes(query)),
+    [items, query],
+  );
+
+  return (
+    <ul>
+      {visibleItems.map((item) => (
+        <li key={item.id}>{item.title}</li>
+      ))}
+    </ul>
+  );
+}`,
+    notes: [
+      "The dependencies array is required and compared item-by-item using Object.is.",
+      "The factory runs during rendering, so keep it pure and do not use it for side effects.",
+      "useMemo skips recalculating the value when dependencies are unchanged; it does not skip rendering the component.",
     ],
   },
   {
@@ -390,7 +427,9 @@ npm run preview`,
       "h(type, props, ...children) — create a typed JSX-compatible VNode.",
       "Fragment — group children without a DOM wrapper.",
       "useState(initialValue) — store state per component instance.",
-      "useEffect(effect, dependencies?) — run effects and optional cleanup.",
+      "useEffect(effect, dependencies?) — run deferred effects and optional cleanup.",
+      "useLayoutEffect(effect, dependencies?) — run synchronously after DOM updates and before paint.",
+      "useMemo(factory, dependencies) — cache a pure calculation while its dependencies remain equal.",
       "useRef(initialValue) — keep a stable mutable value.",
       "useActionState(action, initialState, validator?) — manage form action state, pending status, validation errors, and live validation handlers.",
       "FormAction, FormActionFn, FormValidator, FormValidationErrors, and FormValidationHandlers — types for native-first form actions and validation.",
@@ -405,7 +444,7 @@ npm run preview`,
     lead:
       "Relement is an early-stage framework, not a React compatibility layer. These guides describe features implemented in this repository today.",
     notes: [
-      "Context, reducers, memoization, routing, server-side rendering, and automatic DOM refs are not currently implemented.",
+      "Context, reducers, component memoization, routing, server-side rendering, and automatic DOM refs are not currently implemented.",
     ],
   },
 ];

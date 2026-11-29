@@ -14,13 +14,20 @@ export type EffectSlot = {
   active: boolean;
 };
 
-export type HookSlot = StateSlot | EffectSlot | RefSlot;
+export type MemoSlot = {
+  kind: "memo";
+  dependencies: readonly unknown[];
+  value: unknown;
+};
+
+export type HookSlot = StateSlot | EffectSlot | RefSlot | MemoSlot;
 
 export type Hooks = {
   useState: <T>(initialValue: T) => [T, StateSetter<T>];
   useEffect: (effect: Effect, dependencies?: readonly unknown[]) => void;
   useLayoutEffect: (effect: Effect, dependencies?: readonly unknown[]) => void;
   useRef: <T>(initialValue: T) => RefObject<T>;
+  useMemo: <T>(factory: () => T, dependencies: readonly unknown[]) => T;
 };
 
 export type Render = () => Node;
@@ -31,6 +38,7 @@ export interface HookContext {
     kind: EffectSlot["kind"],
     create: () => EffectSlot,
   ): EffectSlot;
+  nextMemoSlot(create: () => MemoSlot): MemoSlot;
   nextRefSlot(initialValue: unknown): RefSlot;
   isConnected(): boolean;
   requestUpdate(): void;

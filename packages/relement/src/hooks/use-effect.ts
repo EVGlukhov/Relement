@@ -1,15 +1,6 @@
+import { sameDependencies } from "./dependencies.js";
 import { getActiveHooks } from "./dispatcher.js";
 import type { Effect, EffectSlot, HookContext, Hooks } from "./types.js";
-
-function sameDependencies(
-  previous: readonly unknown[],
-  next: readonly unknown[],
-): boolean {
-  return (
-    previous.length === next.length &&
-    next.every((value, index) => Object.is(value, previous[index]))
-  );
-}
 
 export function createEffectHook(
   context: HookContext,

@@ -1,7 +1,7 @@
 import { Window } from "happy-dom";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { useLayoutEffect } from "../src/index.js";
+import { useLayoutEffect, useMemo } from "../src/index.js";
 
 const dom = new Window();
 
@@ -281,4 +281,45 @@ test("runs layout effects after DOM updates and before effects", async () => {
   document.body.removeChild(element);
 
   assert.deepEqual(events.slice(-2), ["layout-cleanup:1", "effect-cleanup:1"]);
+});
+
+test("memoizes a value until dependencies change", () => {
+  const values: { count: number }[] = [];
+  let factoryCalls = 0;
+  let setCount: (value: number) => void = noop;
+  let setUnrelated: (value: number) => void = noop;
+
+  defineElement("x-memo-test", () => {
+    const [count, updateCount] = useState(0);
+    setCount = updateCount;
+
+    const [unrelated, updateUnrelated] = useState(0);
+    setUnrelated = updateUnrelated;
+
+    const value = useMemo(() => {
+      factoryCalls += 1;
+      return { count };
+    }, [count]);
+
+    values.push(value);
+
+    const span = document.createElement("span");
+    span.textContent = `${value.count}:${unrelated}`;
+    return span;
+  });
+
+  const element = document.createElement("x-memo-test");
+  document.body.appendChild(element);
+
+  assert.equal(factoryCalls, 1);
+
+  setUnrelated(1);
+  assert.equal(factoryCalls, 1);
+  assert.equal(values[0], values[1]);
+  assert.equal(element.shadowRoot?.textContent, "0:1");
+
+  setCount(1);
+  assert.equal(factoryCalls, 2);
+  assert.notEqual(values[1], values[2]);
+  assert.equal(element.shadowRoot?.textContent, "1:1");
 });

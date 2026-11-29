@@ -16,6 +16,8 @@ components, and hooks.
 - [Props and children](https://evglukhov.github.io/Relement/#props-children)
 - [Rendering and fragments](https://evglukhov.github.io/Relement/#rendering)
 - [State, effects, and refs](https://evglukhov.github.io/Relement/#state)
+- [Effects](https://evglukhov.github.io/Relement/#effects)
+- [Memoized calculations](https://evglukhov.github.io/Relement/#memoization)
 - [Native-first forms](https://evglukhov.github.io/Relement/#native-first-forms)
 - [Keys and reconciliation](https://evglukhov.github.io/Relement/#keys)
 - [Custom Elements and Shadow DOM](https://evglukhov.github.io/Relement/#custom-elements)
@@ -47,6 +49,51 @@ function Greeting({ name }: GreetingProps) {
 
 The JSX runtime is imported automatically; components do not need to import
 `h`.
+
+## Effects
+
+`useLayoutEffect` runs synchronously after the DOM is updated and before paint.
+Use it for layout measurements or adjustments that must happen before the user
+sees the frame. `useEffect` is deferred until the browser has had an opportunity
+to paint. Both hooks support dependency lists and cleanup functions.
+
+## Memoized calculations
+
+`useMemo` caches a pure calculation while its required dependencies remain
+equal according to `Object.is`:
+
+```tsx
+import { useMemo } from "@jgluhov/relement";
+
+type Item = {
+  id: string;
+  title: string;
+};
+
+function SearchResults({
+  items,
+  query,
+}: {
+  items: readonly Item[];
+  query: string;
+}) {
+  const visibleItems = useMemo(
+    () => items.filter((item) => item.title.includes(query)),
+    [items, query],
+  );
+
+  return (
+    <ul>
+      {visibleItems.map((item) => (
+        <li key={item.id}>{item.title}</li>
+      ))}
+    </ul>
+  );
+}
+```
+
+The factory runs during rendering, so keep it pure. `useMemo` avoids repeating
+the calculation; it does not skip rendering the component.
 
 ## Native-first forms
 
