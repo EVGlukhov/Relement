@@ -97,3 +97,20 @@ export class TransitionScope {
     resolve();
   }
 }
+
+export function runTransition(
+  callback: () => void,
+  scope = new TransitionScope(),
+): TransitionScope {
+  try {
+    withUpdatePriority("transition", callback, scope);
+  } finally {
+    scope.finish();
+  }
+
+  return scope;
+}
+
+export function startTransition(callback: () => void): void {
+  runTransition(callback);
+}

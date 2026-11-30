@@ -5,6 +5,7 @@ import {
   withUpdatePriority,
   TransitionScope,
   getCurrentTransitionScope,
+  startTransition,
 } from "../src/core/update-priority.js";
 
 test("defaults to urgent priority and restores nested priorities", () => {
@@ -74,4 +75,16 @@ test("stays pending until the callback and all updates complete", async () => {
   await scope.completion;
 
   assert.equal(scope.isPending, false);
+});
+
+test("runs startTransition callback at transition priority", () => {
+  let priority: string | undefined;
+
+  startTransition(() => {
+    priority = getCurrentUpdatePriority();
+    assert.equal(getCurrentTransitionScope()?.isPending, true);
+  });
+
+  assert.equal(priority, "transition");
+  assert.equal(getCurrentUpdatePriority(), "urgent");
 });

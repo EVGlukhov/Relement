@@ -1,10 +1,16 @@
 import { Window } from "happy-dom";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Portal, useLayoutEffect, useMemo } from "../src/index.js";
+import {
+  Portal,
+  useLayoutEffect,
+  useMemo,
+  useTransition,
+} from "../src/index.js";
 import { HookRuntime } from "../src/hooks/runtime.js";
 import {
   TransitionScope,
+  getCurrentUpdatePriority,
   withUpdatePriority,
 } from "../src/core/update-priority.js";
 
@@ -17,8 +23,14 @@ Object.assign(globalThis, {
   Node: dom.Node,
 });
 
-const { defineElement, useState, useEffect, useRef, h } =
-  await import("../src/index.js");
+const {
+  defineElement,
+  startTransition,
+  useState,
+  useEffect,
+  useRef,
+  h,
+} = await import("../src/index.js");
 const { reconcileChildren } = await import("../src/core/renderer.js");
 
 const noop = (): void => {};
@@ -773,5 +785,262 @@ test("completes transition scope after its state update commits", async () => {
   await scope.completion;
   assert.equal(scope.isPending, false);
 
+  runtime.disconnect();
+});
+
+test("exports startTransition from the public entry point", () => {
+  let priority: string | undefined;
+
+  startTransition(() => {
+    priority = getCurrentUpdatePriority();
+  });
+
+  assert.equal(priority, "transition");
+  assert.equal(getCurrentUpdatePriority(), "urgent");
+});
+
+test("keeps transition scope pending when urgent render skips its update", async () => {
+  const runtime = new HookRuntime(noop, () => true);
+  let add = (_amount: number): void => {};
+
+  const render = (): number => {
+    const [count, setCount] = useState(0);
+    add = (amount) => setCount((value) => value + amount);
+    return count;
+  };
+
+  assert.equal(runtime.render(render), 0);
+  runtime.commitStateUpdates();
+
+  const scope = new TransitionScope();
+  withUpdatePriority("transition", () => add(1), scope);
+  scope.finish();
+
+  withUpdatePriority("urgent", () => add(10));
+
+  assert.equal(
+    withUpdatePriority("urgent", () => runtime.render(render)),
+    10,
+  );
+  runtime.commitStateUpdates();
+  assert.equal(scope.isPending, true);
+
+  assert.equal(
+    withUpdatePriority("transition", () => runtime.render(render)),
+    11,
+  );
+  runtime.commitStateUpdates();
+
+  await scope.completion;
+  assert.equal(scope.isPending, false);
+
+  runtime.disconnect();
+});
+
+test("useTransition stays pending until its transition update commits", async () => {
+  const runtime = new HookRuntime(noop, () => true);
+  let setCount: (value: number) => void = noop;
+  let start: (callback: () => void) => void = noop;
+
+  const render = () => {
+    const [isPending, startTransition] = useTransition();
+    const [count, updateCount] = useState(0);
+
+    start = startTransition;
+    setCount = updateCount;
+
+    return { count, isPending };
+  };
+
+  assert.deepEqual(runtime.render(render), { count: 0, isPending: false });
+  runtime.commitStateUpdates();
+
+  start(() => setCount(1));
+
+  assert.deepEqual(
+    withUpdatePriority("urgent", () => runtime.render(render)),
+    { count: 0, isPending: true },
+  );
+  runtime.commitStateUpdates();
+
+  assert.deepEqual(
+    withUpdatePriority("transition", () => runtime.render(render)),
+    { count: 1, isPending: true },
+  );
+  runtime.commitStateUpdates();
+
+  await Promise.resolve();
+
+  assert.deepEqual(
+    withUpdatePriority("urgent", () => runtime.render(render)),
+    { count: 1, isPending: false },
+  );
+  runtime.commitStateUpdates();
+
+  runtime.disconnect();
+});
+
+test("stays pending while another transition scope is active", async () => {
+  const firstRuntime = new HookRuntime(noop, () => true);
+  const secondRuntime = new HookRuntime(noop, () => true);
+
+  let start: (callback: () => void) => void = noop;
+  let setFirst: (value: number) => void = noop;
+  let setSecond: (value: number) => void = noop;
+
+  const renderFirst = () => {
+    const [isPending, startTransition] = useTransition();
+    const [value, updateValue] = useState(0);
+    start = startTransition;
+    setFirst = updateValue;
+    return { isPending, value };
+  };
+
+  const renderSecond = () => {
+    const [value, updateValue] = useState(0);
+    setSecond = updateValue;
+    return value;
+  };
+
+  firstRuntime.render(renderFirst);
+  firstRuntime.commitStateUpdates();
+  secondRuntime.render(renderSecond);
+  secondRuntime.commitStateUpdates();
+
+  start(() => setFirst(1));
+  start(() => setSecond(1));
+
+  withUpdatePriority("urgent", () => firstRuntime.render(renderFirst));
+  firstRuntime.commitStateUpdates();
+
+  assert.deepEqual(
+    withUpdatePriority("transition", () => firstRuntime.render(renderFirst)),
+    { isPending: true, value: 1 },
+  );
+  firstRuntime.commitStateUpdates();
+
+  await Promise.resolve();
+
+  assert.deepEqual(
+    withUpdatePriority("urgent", () => firstRuntime.render(renderFirst)),
+    { isPending: true, value: 1 },
+  );
+
+  assert.equal(
+    withUpdatePriority("transition", () => secondRuntime.render(renderSecond)),
+    1,
+  );
+  secondRuntime.commitStateUpdates();
+
+  await Promise.resolve();
+
+  assert.deepEqual(
+    withUpdatePriority("urgent", () => firstRuntime.render(renderFirst)),
+    { isPending: false, value: 1 },
+  );
+  firstRuntime.commitStateUpdates();
+
+  firstRuntime.disconnect();
+  secondRuntime.disconnect();
+});
+
+test("stays pending while another transition scope is active", async () => {
+  const runtime = new HookRuntime(noop, () => true);
+  let start: (callback: () => void) => void = noop;
+  let setCount: (value: number) => void = noop;
+  let shouldThrow = false;
+
+  const render = () => {
+    const [isPending, startTransition] = useTransition();
+    const [count, updateCount] = useState(0);
+
+    start = startTransition;
+    setCount = updateCount;
+
+    if (shouldThrow && count === 1) {
+      throw new Error("render failed");
+    }
+
+    return { isPending, count };
+  };
+
+  assert.deepEqual(runtime.render(render), { count: 0, isPending: false });
+  runtime.commitStateUpdates();
+
+  start(() => setCount(1));
+
+  assert.deepEqual(
+    withUpdatePriority("urgent", () => runtime.render(render)),
+    { isPending: true, count: 0 },
+  );
+  runtime.commitStateUpdates();
+
+  shouldThrow = true;
+  assert.throws(
+    () => withUpdatePriority("transition", () => runtime.render(render)),
+    /render failed/,
+  );
+
+  shouldThrow = false;
+  assert.deepEqual(
+    withUpdatePriority("transition", () => runtime.render(render)),
+    { isPending: true, count: 1 },
+  );
+  runtime.commitStateUpdates();
+
+  await Promise.resolve();
+
+  assert.deepEqual(
+    withUpdatePriority("urgent", () => runtime.render(render)),
+    { isPending: false, count: 1 },
+  );
+  runtime.commitStateUpdates();
+  runtime.disconnect();
+});
+
+test("keeps useTransition pending across disconnect until its update commits", async () => {
+  let connected = true;
+  const runtime = new HookRuntime(noop, () => connected);
+  let setCount: (value: number) => void = noop;
+  let start: (callback: () => void) => void = noop;
+
+  const render = () => {
+    const [isPending, startTransition] = useTransition();
+    const [count, updateCount] = useState(0);
+
+    start = startTransition;
+    setCount = updateCount;
+
+    return { count, isPending };
+  };
+
+  assert.deepEqual(runtime.render(render), { count: 0, isPending: false });
+  runtime.commitStateUpdates();
+
+  start(() => setCount(1));
+  connected = false;
+  runtime.disconnect();
+
+  connected = true;
+
+  assert.deepEqual(
+    withUpdatePriority("urgent", () => runtime.render(render)),
+    { count: 0, isPending: true },
+  );
+  runtime.commitStateUpdates();
+
+  assert.deepEqual(
+    withUpdatePriority("transition", () => runtime.render(render)),
+    { count: 1, isPending: true },
+  );
+  runtime.commitStateUpdates();
+
+  await Promise.resolve();
+
+  assert.deepEqual(
+    withUpdatePriority("urgent", () => runtime.render(render)),
+    { count: 1, isPending: false },
+  );
+  runtime.commitStateUpdates();
   runtime.disconnect();
 });
