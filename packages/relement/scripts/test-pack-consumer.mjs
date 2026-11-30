@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
   cpSync,
@@ -38,14 +39,23 @@ const typeScriptCompiler = resolve(
 );
 
 try {
-  execFileSync("npm", ["pack", "--pack-destination", temporaryDirectory], {
-    cwd: packageDirectory,
-    stdio: "inherit",
-  });
-  execFileSync("npm", ["pack", "--pack-destination", temporaryDirectory], {
-    cwd: cliDirectory,
-    stdio: "inherit",
-  });
+  for (const [directory, packageName] of [
+    [packageDirectory, packageManifest.name],
+    [cliDirectory, cliManifest.name],
+  ]) {
+    const packOutput = execFileSync(
+      "npm",
+      ["pack", "--json", "--pack-destination", temporaryDirectory],
+      { cwd: directory, encoding: "utf8" },
+    );
+    const packedFiles = JSON.parse(packOutput)[0].files.map(
+      ({ path }) => path,
+    );
+    assert.ok(
+      packedFiles.includes("README.md"),
+      `${packageName} tarball must include README.md`,
+    );
+  }
   execFileSync("npm", ["init", "--yes"], {
     cwd: temporaryDirectory,
     stdio: "ignore",

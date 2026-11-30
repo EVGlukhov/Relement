@@ -14,3 +14,9 @@
 - Native Custom Elements, Shadow DOM, CSS Modules, and native-first forms.
 - Suspense, error boundaries, and portals.
 - Node.js 22 or later for the CLI and build tooling; TypeScript 7.x for TS/JSX projects.
+
+## [0.1.1] - Unreleased
+
+### Fixed
+
+- Include package-specific README files in the runtime and CLI npm packages.
