@@ -1,10 +1,25 @@
+import type { UpdatePriority } from "../core/scheduler.js";
+
 export type StateUpdate<T> = T | ((previousValue: T) => T);
 export type StateSetter<T> = (nextValue: StateUpdate<T>) => void;
 
 export type EffectCleanup = () => void;
 export type Effect = () => void | EffectCleanup;
 
-export type StateSlot = { kind: "state"; value: unknown };
+export type PendingStateUpdates = {
+  priority: UpdatePriority;
+  apply: (previousValue: unknown) => unknown;
+  hasEagerValue: boolean;
+  eagerBase: unknown;
+  eagerValue: unknown;
+};
+
+export type StateSlot = {
+  kind: "state";
+  value: unknown;
+  baseValue: unknown;
+  pendingUpdates: PendingStateUpdates[];
+};
 
 export type EffectSlot = {
   kind: "effect" | "layout-effect";
@@ -41,9 +56,12 @@ export interface HookContext {
   nextMemoSlot(create: () => MemoSlot): MemoSlot;
   nextRefSlot(initialValue: unknown): RefSlot;
   isConnected(): boolean;
-  requestUpdate(): void;
+  requestUpdate(priority?: UpdatePriority): void;
   enqueueEffect(slot: EffectSlot): void;
   enqueueLayoutEffect(slot: EffectSlot): void;
+  readStateValue(slot: StateSlot): unknown;
+  commitStateUpdates(): void;
+  abortStateUpdates(): void;
 }
 
 export type RefObject<T> = {

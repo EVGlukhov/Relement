@@ -1,6 +1,6 @@
 # Future work
 
-- [ ] **Add native-first form actions**
+- [x] **Add native-first form actions**
   - Support function actions on `<form>` and a `useActionState`-style hook that
     exposes the action, pending state, and returned form state.
   - Read values from native `FormData`; keep standard form attributes and avoid
@@ -11,6 +11,21 @@
   - Always validate submitted data on the server.
   - Add tests for successful and invalid submissions, async pending state,
     native validation behavior, live validation, and multiple errors per field.
+
+- [ ] **Add prioritized and interruptible rendering**
+  - Start with a priority queue that processes urgent updates first and can
+    discard obsolete pending render attempts; preserve queued state updates and
+    do not interrupt a render already in progress in this phase.
+  - Queue state updates and render them against work-in-progress hook state
+    without mutating the currently committed state.
+  - Separate rendering from DOM commit so incomplete or canceled work can be
+    discarded and only a completed render is committed.
+  - Split rendering into resumable work units that yield to the browser and
+    check for newer urgent updates before continuing.
+  - Add tests for priority ordering, superseded and canceled work, state
+    rebasing, and ensuring canceled renders do not mutate the DOM or run effects.
+  - Build `useTransition` on top of the scheduler and document its guarantees
+    and limitations.
 
 - [ ] **Add a declarative `ViewTransition` component**
   - Start with enter and exit animations for conditionally rendered content.

@@ -2,7 +2,7 @@ import { Window } from "happy-dom";
 import assert from "node:assert/strict";
 import test from "node:test";
 import moduleStyles from "./fixtures/component.module.css";
-import { ErrorBoundary, use } from "../src/index.js";
+import { ErrorBoundary, use, useLayoutEffect } from "../src/index.js";
 
 const dom = new Window();
 
@@ -382,4 +382,43 @@ test("preserves a portal when its target is the root host", () => {
   assert.equal(host.querySelector("[data-relement-portal]"), null);
 
   host.remove();
+});
+
+test("shows an error fallback when a layout effect throws after commit", async () => {
+  function BrokenPanel() {
+    useLayoutEffect(() => {
+      throw new Error("layout effect failed");
+    }, []);
+
+    return <p>content</p>;
+  }
+
+  function ErrorBoundaryDemo() {
+    return (
+      <ErrorBoundary
+        fallback={(error) => (
+          <p role="alert">
+            {error instanceof Error ? error.message : "Unknown error"}
+          </p>
+        )}
+      >
+        <BrokenPanel />
+      </ErrorBoundary>
+    );
+  }
+
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+
+  try {
+    createRoot(host).render(<ErrorBoundaryDemo />);
+    await new Promise<void>((resolve) => queueMicrotask(resolve));
+
+    assert.equal(
+      queryDeep<HTMLParagraphElement>(host, '[role="alert"]')?.textContent,
+      "layout effect failed",
+    );
+  } finally {
+    host.remove();
+  }
 });

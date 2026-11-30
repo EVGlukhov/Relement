@@ -39,12 +39,24 @@ interface FunctionComponentHost extends HTMLElement {
     suspenseBoundary?: SuspenseBoundary,
     errorBoundary?: ErrorBoundaryContext,
     props?: Readonly<Record<string, unknown>>,
+    plan?: RenderPlan,
   ): void;
 }
 
 interface ErrorBoundaryContext {
   capture(error: unknown): void;
 }
+
+type PlannedMutation = {
+  apply: () => void;
+  rollback: () => void;
+};
+
+type RenderPlan = {
+  mutations: PlannedMutation[];
+  afterMutations: Array<() => void>;
+  aborts: Array<() => void>;
+};
 
 const elementProps = new WeakMap<
   HTMLElement,
@@ -150,6 +162,8 @@ function updateInlineStyles(
   previousValue: unknown,
   value: unknown,
 ): void {
+  validateInlineStyles(value);
+
   const previous = isStyleObject(previousValue) ? previousValue : {};
 
   if (value !== null && value !== undefined && !isStyleObject(value)) {
@@ -326,6 +340,25 @@ function collectCSSModuleStyles(children: readonly VNodeChild[]): string[] {
   return [...stylesheets];
 }
 
+function validateInlineStyles(value: unknown): void {
+  if (value !== null && value !== undefined && !isStyleObject(value)) {
+    throw new TypeError("The style prop must be an object");
+  }
+
+  const next = isStyleObject(value) ? value : {};
+
+  for (const [name, styleValue] of Object.entries(next)) {
+    if (
+      styleValue !== undefined &&
+      styleValue !== null &&
+      styleValue !== "" &&
+      typeof styleValue !== "string"
+    ) {
+      throw new TypeError(`The style value for "${name}" must be a string.`);
+    }
+  }
+}
+
 function updateElementProps(
   element: HTMLElement,
   props: Readonly<Record<string, unknown>>,
@@ -338,19 +371,6 @@ function updateElementProps(
     const value = props[name];
 
     if (Object.is(oldValue, value)) continue;
-
-    if (
-      element.localName === "input" &&
-      String(props.type ?? "").toLowerCase() === "file" &&
-      (name === "value" || name === "defaultValue") &&
-      value !== null &&
-      value !== undefined &&
-      String(value) !== ""
-    ) {
-      throw new TypeError(
-        `Cannot set a non-empty "${name}" on an <input type="file">.`,
-      );
-    }
 
     if (name === "style") {
       updateInlineStyles(element, oldValue, value);
@@ -402,6 +422,7 @@ function updateElementProps(
 function reconcilePortal(
   current: ChildNode | undefined,
   vnode: VNode,
+  plan: RenderPlan,
   suspenseBoundary?: SuspenseBoundary,
   errorBoundary?: ErrorBoundaryContext,
 ): Comment {
@@ -424,26 +445,59 @@ function reconcilePortal(
     anchor = currentAnchor;
     state = existingState;
   } else {
-    anchor = document.createComment("relement-portal");
-
+    const newAnchor = document.createComment("relement-portal");
     const container = document.createElement("div");
-    portalContainers.add(container);
+    const newState: PortalState = { target, container };
+
     container.setAttribute("data-relement-portal", "");
     container.style.display = "contents";
 
-    state = { target, container };
-    portalStates.set(anchor, state);
-    target.appendChild(container);
+    anchor = newAnchor;
+    state = newState;
+
+    plan.mutations.push({
+      apply: () => {
+        portalContainers.add(container);
+        portalStates.set(newAnchor, newState);
+        target.appendChild(container);
+      },
+      rollback: () => {
+        container.remove();
+        portalContainers.delete(container);
+        portalStates.delete(newAnchor);
+      },
+    });
   }
 
   if (state.target !== target) {
-    target.appendChild(state.container);
-    state.target = target;
+    const previousTarget = state.target;
+    const previousParent = state.container.parentNode;
+    const previousNextSibling = state.container.nextSibling;
+
+    plan.mutations.push({
+      apply: () => {
+        target.appendChild(state.container);
+        state.target = target;
+      },
+      rollback: () => {
+        if (previousParent) {
+          const reference =
+            previousNextSibling?.parentNode === previousParent
+              ? previousNextSibling
+              : null;
+
+          previousParent.insertBefore(state.container, reference);
+        }
+
+        state.target = previousTarget;
+      },
+    });
   }
 
-  reconcileChildren(
+  prepareChildren(
     state.container,
     vnode.children,
+    plan,
     undefined,
     suspenseBoundary,
     errorBoundary,
@@ -455,6 +509,7 @@ function reconcilePortal(
 function reconcileChild(
   current: ChildNode | undefined,
   child: VNodeChild,
+  plan: RenderPlan,
   suspenseBoundary?: SuspenseBoundary,
   errorBoundary?: ErrorBoundaryContext,
 ): Node {
@@ -462,7 +517,18 @@ function reconcileChild(
     const text = String(child);
 
     if (current?.nodeType === Node.TEXT_NODE) {
-      current.textContent = text;
+      const textNode = current;
+      const previousText = textNode.textContent;
+
+      plan.mutations.push({
+        apply: () => {
+          textNode.textContent = text;
+        },
+        rollback: () => {
+          textNode.textContent = previousText;
+        },
+      });
+
       return current;
     }
 
@@ -480,39 +546,51 @@ function reconcileChild(
   }
 
   if (vnode.type === Portal) {
-    return reconcilePortal(current, vnode, suspenseBoundary, errorBoundary);
+    return reconcilePortal(
+      current,
+      vnode,
+      plan,
+      suspenseBoundary,
+      errorBoundary,
+    );
   }
 
   if (typeof vnode.type !== "string") {
+    const component = vnode.type;
     const renderComponent = vnode.renderComponent;
 
     if (!renderComponent) {
       throw new Error("Function component VNode has no render function.");
     }
 
-    const tag = ensureComponentHost(vnode.type);
+    const tag = ensureComponentHost(component);
 
     if (isFunctionComponentHost(current)) {
-      if (current.matchesComponent(vnode.type)) {
+      if (current.matchesComponent(component)) {
         current.updateComponent(
-          vnode.type,
+          component,
           renderComponent,
           suspenseBoundary,
           errorBoundary,
           vnode.props,
+          plan,
         );
+
         return current;
       }
     }
 
     const host = document.createElement(tag) as FunctionComponentHost;
+
     host.updateComponent(
-      vnode.type,
+      component,
       renderComponent,
       suspenseBoundary,
       errorBoundary,
       vnode.props,
+      plan,
     );
+
     return host;
   }
 
@@ -522,7 +600,61 @@ function reconcileChild(
       ? current
       : document.createElement(vnode.type);
 
-  updateElementProps(element, vnode.props);
+  validateInlineStyles(vnode.props.style);
+
+  if (element.localName === "select") {
+    const multiple =
+      typeof vnode.props.multiple === "boolean"
+        ? vnode.props.multiple
+        : (element as HTMLSelectElement).multiple;
+
+    for (const name of ["value", "defaultValue"]) {
+      const value = vnode.props[name];
+
+      if (value !== null && value !== undefined) {
+        const isArray = Array.isArray(value);
+
+        if (multiple !== isArray) {
+          throw new TypeError(
+            multiple
+              ? `A multiple select requires an array ${name}.`
+              : `A single select requires a scalar ${name}.`,
+          );
+        }
+      }
+    }
+  }
+
+  if (
+    element.localName === "input" &&
+    String(vnode.props.type ?? "").toLowerCase() === "file"
+  ) {
+    for (const name of ["value", "defaultValue"]) {
+      const value = vnode.props[name];
+
+      if (value !== null && value !== undefined && String(value) !== "") {
+        throw new TypeError(
+          `Cannot set a non-empty "${name}" on an <input type="file">.`,
+        );
+      }
+    }
+  }
+
+  if (element === current) {
+    let previousProps: Readonly<Record<string, unknown>> = {};
+
+    plan.mutations.push({
+      apply: () => {
+        previousProps = elementProps.get(element) ?? {};
+        updateElementProps(element, vnode.props);
+      },
+      rollback: () => {
+        updateElementProps(element, previousProps);
+      },
+    });
+  } else {
+    updateElementProps(element, vnode.props);
+  }
 
   const children =
     element.localName === "textarea" &&
@@ -532,9 +664,10 @@ function reconcileChild(
       ? [String(vnode.props.defaultValue)]
       : vnode.children;
 
-  reconcileChildren(
+  prepareChildren(
     element,
     children,
+    plan,
     undefined,
     suspenseBoundary,
     errorBoundary,
@@ -545,13 +678,51 @@ function reconcileChild(
     const defaultValue = vnode.props.defaultValue;
     const value = vnode.props.value;
 
-    if (defaultValue !== null && defaultValue !== undefined) {
-      updateSelectDefaultValue(select, defaultValue);
-    }
+    let previousOptions: Array<{
+      option: HTMLOptionElement;
+      selected: boolean;
+      defaultSelected: boolean;
+      hasSelectedAttribute: boolean;
+    }> = [];
+    let previousDefaultValues: ReadonlySet<string> | undefined;
 
-    if (value !== null && value !== undefined) {
-      updateSelectValue(select, value);
-    }
+    plan.mutations.push({
+      apply: () => {
+        previousOptions = Array.from(select.options).map((option) => ({
+          option,
+          selected: option.selected,
+          defaultSelected: option.defaultSelected,
+          hasSelectedAttribute: option.hasAttribute("selected"),
+        }));
+        previousDefaultValues = selectDefaultValues.get(select);
+
+        if (defaultValue !== null && defaultValue !== undefined) {
+          updateSelectDefaultValue(select, defaultValue);
+        }
+
+        if (value !== null && value !== undefined) {
+          updateSelectValue(select, value);
+        }
+      },
+      rollback: () => {
+        for (const snapshot of previousOptions) {
+          if (snapshot.hasSelectedAttribute) {
+            snapshot.option.setAttribute("selected", "");
+          } else {
+            snapshot.option.removeAttribute("selected");
+          }
+
+          snapshot.option.defaultSelected = snapshot.defaultSelected;
+          snapshot.option.selected = snapshot.selected;
+        }
+
+        if (previousDefaultValues) {
+          selectDefaultValues.set(select, previousDefaultValues);
+        } else {
+          selectDefaultValues.delete(select);
+        }
+      },
+    });
   }
 
   return element;
@@ -564,16 +735,111 @@ export function reconcileChildren(
   suspenseBoundary?: SuspenseBoundary,
   errorBoundary?: ErrorBoundaryContext,
 ): void {
+  const plan: RenderPlan = { mutations: [], afterMutations: [], aborts: [] };
+
+  try {
+    prepareChildren(
+      parent,
+      children,
+      plan,
+      styleElement,
+      suspenseBoundary,
+      errorBoundary,
+    );
+  } catch (error) {
+    for (const abort of plan.aborts) {
+      abort();
+    }
+
+    throw error;
+  }
+
+  const attempted: PlannedMutation[] = [];
+
+  try {
+    for (const mutation of plan.mutations) {
+      attempted.push(mutation);
+      mutation.apply();
+    }
+  } catch (error) {
+    const cleanupErrors: unknown[] = [];
+
+    for (const mutation of attempted.reverse()) {
+      try {
+        mutation.rollback();
+      } catch (rollbackError) {
+        cleanupErrors.push(rollbackError);
+      }
+    }
+
+    for (const abort of plan.aborts) {
+      try {
+        abort();
+      } catch (abortError) {
+        cleanupErrors.push(abortError);
+      }
+    }
+
+    if (cleanupErrors.length > 0) {
+      throw new AggregateError(
+        cleanupErrors,
+        "Render commit failed and cleanup was incomplete",
+        { cause: error },
+      );
+    }
+
+    throw error;
+  }
+
+  for (const afterMutation of plan.afterMutations) {
+    afterMutation();
+  }
+}
+
+function prepareChildren(
+  parent: HTMLElement | ShadowRoot,
+  children: readonly VNodeChild[],
+  plan: RenderPlan,
+  styleElement?: HTMLStyleElement,
+  suspenseBoundary?: SuspenseBoundary,
+  errorBoundary?: ErrorBoundaryContext,
+): void {
   const nextChildren = flattenChildren(children);
 
   if (styleElement) {
-    styleElement.setAttribute("data-relement-styles", "");
-    styleElement.textContent = [
+    const styleText = [
       ...getGlobalStyles(),
       ...collectCSSModuleStyles(nextChildren),
     ].join("\n");
 
-    if (styleElement.textContent) {
+    let previousStyleAttribute: string | null = null;
+    let previousStyleText = "";
+
+    plan.mutations.push({
+      apply: () => {
+        previousStyleAttribute = styleElement.getAttribute(
+          "data-relement-styles",
+        );
+        previousStyleText = styleElement.textContent ?? "";
+
+        styleElement.setAttribute("data-relement-styles", "");
+        styleElement.textContent = styleText;
+      },
+      rollback: () => {
+        if (previousStyleAttribute === null) {
+          styleElement.removeAttribute("data-relement-styles");
+        } else {
+          styleElement.setAttribute(
+            "data-relement-styles",
+            previousStyleAttribute,
+          );
+        }
+
+        styleElement.textContent = previousStyleText;
+      },
+    });
+
+    if (styleText) {
       nextChildren.push(styleElement);
     }
   }
@@ -594,6 +860,8 @@ export function reconcileChildren(
     keys.add(key);
   }
 
+  const nextNodes: Node[] = [];
+
   for (let index = 0; index < nextChildren.length; index += 1) {
     const child = nextChildren[index];
     const key = getChildKey(child);
@@ -612,6 +880,7 @@ export function reconcileChildren(
     const next = reconcileChild(
       current,
       child,
+      plan,
       suspenseBoundary,
       errorBoundary,
     );
@@ -620,29 +889,94 @@ export function reconcileChildren(
       usedNodes.add(next);
     }
 
-    if (key === undefined) {
-      nodeKeys.delete(next);
-    } else {
-      nodeKeys.set(next, key);
-    }
+    nextNodes.push(next);
 
-    const position = parent.childNodes.item(index);
+    const previousKey = nodeKeys.get(next);
 
-    if (next !== position) {
-      parent.insertBefore(next, position);
-    }
+    plan.mutations.push({
+      apply: () => {
+        if (key === undefined) {
+          nodeKeys.delete(next);
+        } else {
+          nodeKeys.set(next, key);
+        }
+      },
+      rollback: () => {
+        if (previousKey === undefined) {
+          nodeKeys.delete(next);
+        } else {
+          nodeKeys.set(next, previousKey);
+        }
+      },
+    });
   }
 
-  for (const node of previous) {
-    if (
+  const originalLocations = new Map<
+    Node,
+    { parent: Node | null; nextSibling: Node | null }
+  >();
+
+  for (const node of nextNodes) {
+    originalLocations.set(node, {
+      parent: node.parentNode,
+      nextSibling: node.nextSibling,
+    });
+  }
+
+  const removeNodes = previous.filter(
+    (node) =>
       !usedNodes.has(node) &&
-      node.parentNode === parent &&
-      !(node instanceof HTMLElement && portalContainers.has(node))
-    ) {
+      !(node instanceof HTMLElement && portalContainers.has(node)),
+  );
+
+  plan.mutations.push({
+    apply: () => {
+      for (let index = 0; index < nextNodes.length; index += 1) {
+        const next = nextNodes[index];
+        const position = parent.childNodes.item(index);
+
+        if (next !== position) {
+          parent.insertBefore(next, position);
+        }
+      }
+
+      for (const node of removeNodes) {
+        if (node.parentNode === parent) {
+          parent.removeChild(node);
+        }
+      }
+    },
+    rollback: () => {
+      for (const node of Array.from(parent.childNodes)) {
+        if (!previousNodes.has(node)) {
+          parent.removeChild(node);
+        }
+      }
+
+      for (const node of previous) {
+        parent.appendChild(node);
+      }
+
+      for (const node of [...nextNodes].reverse()) {
+        const original = originalLocations.get(node);
+
+        if (original?.parent && original.parent !== parent) {
+          const reference =
+            original.nextSibling?.parentNode === original.parent
+              ? original.nextSibling
+              : null;
+
+          original.parent.insertBefore(node, reference);
+        }
+      }
+    },
+  });
+
+  plan.afterMutations.push(() => {
+    for (const node of removeNodes) {
       disposePortals(node);
-      parent.removeChild(node);
     }
-  }
+  });
 }
 
 function ensureComponentHost(component: FunctionComponent): string {
@@ -672,6 +1006,7 @@ function ensureComponentHost(component: FunctionComponent): string {
     #capturedError: unknown;
     #hasCapturedError = false;
     #props: Readonly<Record<string, unknown>> = {};
+    #skipNextConnectedUpdate = false;
 
     constructor() {
       super();
@@ -694,6 +1029,11 @@ function ensureComponentHost(component: FunctionComponent): string {
         );
       }
 
+      if (this.#skipNextConnectedUpdate) {
+        this.#skipNextConnectedUpdate = false;
+        return;
+      }
+
       this.update();
     }
 
@@ -713,6 +1053,7 @@ function ensureComponentHost(component: FunctionComponent): string {
       suspenseBoundary?: SuspenseBoundary,
       errorBoundary?: ErrorBoundaryContext,
       props?: Readonly<Record<string, unknown>>,
+      plan?: RenderPlan,
     ): void {
       this.#component = nextComponent;
       this.#renderComponent = renderComponent;
@@ -728,7 +1069,13 @@ function ensureComponentHost(component: FunctionComponent): string {
           : errorBoundary;
       this.#props = props ?? {};
 
-      if (this.isConnected) {
+      if (plan) {
+        if (!this.isConnected) {
+          this.#skipNextConnectedUpdate = true;
+        }
+
+        this.update(plan);
+      } else if (this.isConnected) {
         this.update();
       }
     }
@@ -769,7 +1116,32 @@ function ensureComponentHost(component: FunctionComponent): string {
       });
     }
 
-    private update(): void {
+    private handleUpdateError(
+      error: unknown,
+      errorBoundaryForView: ErrorBoundaryContext | undefined,
+    ): void {
+      this.#hooks.abortStateUpdates();
+
+      if (isPromiseLike(error)) {
+        const parentSuspenseBoundary = this.#parentSuspenseBoundary;
+
+        if (parentSuspenseBoundary) {
+          parentSuspenseBoundary.suspend(error);
+          return;
+        }
+
+        throw error;
+      }
+
+      if (errorBoundaryForView) {
+        errorBoundaryForView.capture(error);
+        return;
+      }
+
+      throw error;
+    }
+
+    private update(plan?: RenderPlan): void {
       const currentComponent = this.#component;
 
       if (!currentComponent) {
@@ -814,30 +1186,40 @@ function ensureComponentHost(component: FunctionComponent): string {
           view = this.#hooks.render(renderComponent);
         }
 
-        reconcileChildren(
-          this.#shadowRoot,
-          [view],
-          this.#styleElement,
-          childSuspenseBoundary,
-          childErrorBoundary,
-        );
-        this.#hooks.commitEffects();
+        if (plan) {
+          plan.aborts.push(() => this.#hooks.abortStateUpdates());
+
+          prepareChildren(
+            this.#shadowRoot,
+            [view],
+            plan,
+            this.#styleElement,
+            childSuspenseBoundary,
+            childErrorBoundary,
+          );
+
+          plan.afterMutations.push(() => {
+            try {
+              this.#hooks.commitStateUpdates();
+              this.#hooks.commitEffects();
+            } catch (error) {
+              this.handleUpdateError(error, errorBoundaryForView);
+            }
+          });
+        } else {
+          reconcileChildren(
+            this.#shadowRoot,
+            [view],
+            this.#styleElement,
+            childSuspenseBoundary,
+            childErrorBoundary,
+          );
+
+          this.#hooks.commitStateUpdates();
+          this.#hooks.commitEffects();
+        }
       } catch (error) {
-        if (isPromiseLike(error)) {
-          if (this.#parentSuspenseBoundary) {
-            this.#parentSuspenseBoundary.suspend(error);
-            return;
-          }
-
-          throw error;
-        }
-
-        if (errorBoundaryForView) {
-          errorBoundaryForView.capture(error);
-          return;
-        }
-
-        throw error;
+        this.handleUpdateError(error, errorBoundaryForView);
       }
     }
   }

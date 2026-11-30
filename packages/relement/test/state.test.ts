@@ -1,8 +1,9 @@
 import { Window } from "happy-dom";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { useLayoutEffect, useMemo } from "../src/index.js";
+import { Portal, useLayoutEffect, useMemo } from "../src/index.js";
 import { HookRuntime } from "../src/hooks/runtime.js";
+import { withUpdatePriority } from "../src/core/update-priority.js";
 
 const dom = new Window();
 
@@ -13,8 +14,9 @@ Object.assign(globalThis, {
   Node: dom.Node,
 });
 
-const { defineElement, useState, useEffect, useRef } =
+const { defineElement, useState, useEffect, useRef, h } =
   await import("../src/index.js");
+const { reconcileChildren } = await import("../src/core/renderer.js");
 
 const noop = (): void => {};
 
@@ -367,4 +369,375 @@ test("batches multiple state updates into one render", async () => {
 
   assert.equal(renders, 2);
   assert.equal(element.shadowRoot?.textContent, "1:2");
+});
+
+test("applies functional state updates in order", async () => {
+  let incrementTwice = noop;
+  let renders = 0;
+
+  defineElement("x-functional-updates-test", () => {
+    renders += 1;
+
+    const [count, setCount] = useState(0);
+    incrementTwice = () => {
+      setCount((value) => value + 1);
+      setCount((value) => value + 1);
+    };
+
+    const span = document.createElement("span");
+    span.textContent = String(count);
+    return span;
+  });
+
+  const element = document.createElement("x-functional-updates-test");
+  document.body.appendChild(element);
+
+  assert.equal(renders, 1);
+
+  incrementTwice();
+
+  assert.equal(renders, 1);
+
+  await flushUpdates();
+
+  assert.equal(renders, 2);
+  assert.equal(element.shadowRoot?.textContent, "2");
+});
+
+test("keeps transition state out of urgent render and rebase it", async () => {
+  const renderedStates: number[] = [];
+  let add = (_amount: number): void => {};
+
+  defineElement("x-priority-state-test", () => {
+    const [count, setCount] = useState(0);
+    renderedStates.push(count);
+    add = (amount) => setCount((value) => value + amount);
+
+    const span = document.createElement("span");
+    span.textContent = String(count);
+    return span;
+  });
+
+  const element = document.createElement("x-priority-state-test");
+  document.body.appendChild(element);
+
+  withUpdatePriority("transition", () => add(1));
+  add(10);
+
+  await flushUpdates();
+
+  assert.deepEqual(renderedStates, [0, 10, 11]);
+  assert.equal(element.shadowRoot?.textContent, "11");
+});
+
+test("does not publish state from a failed transition render", () => {
+  const runtime = new HookRuntime(noop, () => true);
+  let setCount: (value: number) => void = noop;
+  let shouldThrow = false;
+
+  const render = (): number => {
+    const [count, updateCount] = useState(0);
+    setCount = updateCount;
+
+    if (shouldThrow && count === 1) {
+      throw new Error("render failed");
+    }
+
+    return count;
+  };
+
+  assert.equal(runtime.render(render), 0);
+
+  withUpdatePriority("transition", () => setCount(1));
+  shouldThrow = true;
+
+  assert.throws(
+    () => withUpdatePriority("transition", () => runtime.render(render)),
+    /render failed/,
+  );
+
+  shouldThrow = false;
+  assert.equal(
+    withUpdatePriority("urgent", () => runtime.render(render)),
+    0,
+  );
+
+  runtime.disconnect();
+});
+
+test("does not partially mutate DOM when reconciliation fails", () => {
+  const parent = document.createElement("div");
+  const oldText = document.createTextNode("old");
+  parent.append(oldText);
+
+  const styleElement = document.createElement("style");
+  styleElement.textContent = "previous styles";
+
+  assert.throws(
+    () =>
+      reconcileChildren(
+        parent,
+        ["new", h("input", { type: "file", value: "not-empty" })],
+        styleElement,
+      ),
+    /Cannot set a non-empty "value"/,
+  );
+
+  assert.equal(styleElement.textContent, "previous styles");
+  assert.equal(parent.textContent, "old");
+  assert.equal(parent.firstChild, oldText);
+});
+
+test("does not partially update existing element props when reconciliation fails", () => {
+  const parent = document.createElement("div");
+  const existing = document.createElement("span");
+  existing.setAttribute("title", "before");
+  existing.textContent = "old";
+  parent.append(existing);
+
+  assert.throws(
+    () =>
+      reconcileChildren(parent, [
+        h("span", { title: "after" }, "new"),
+        h("input", { type: "file", value: "not-empty" }),
+      ]),
+    /Cannot set a non-empty "value"/,
+  );
+
+  assert.equal(existing.getAttribute("title"), "before");
+  assert.equal(existing.textContent, "old");
+});
+
+test("does not commit earlier mutations if existing props are invalid", () => {
+  const parent = document.createElement("div");
+  const oldText = document.createTextNode("old");
+  const existing = document.createElement("span");
+  parent.append(oldText, existing);
+
+  assert.throws(
+    () =>
+      reconcileChildren(parent, ["new", h("span", { style: { color: 123 } })]),
+    /style value.*must be a string/i,
+  );
+
+  assert.equal(oldText.textContent, "old");
+});
+
+test("does not partially commit when existing file input props are invalid", () => {
+  const parent = document.createElement("div");
+  const oldText = document.createTextNode("old");
+  const input = document.createElement("input");
+  input.type = "file";
+  parent.append(oldText, input);
+
+  reconcileChildren(parent, ["old", h("input", { type: "file", value: "" })]);
+
+  assert.throws(
+    () =>
+      reconcileChildren(parent, [
+        "new",
+        h("input", { type: "file", value: "not-empty" }),
+      ]),
+    /Cannot set a non-empty "value"/,
+  );
+
+  assert.equal(oldText.textContent, "old");
+});
+
+test("does not partially commit when existing select props are invalid", () => {
+  const parent = document.createElement("div");
+  const oldText = document.createTextNode("old");
+  const select = document.createElement("select");
+
+  parent.append(oldText, select);
+
+  reconcileChildren(parent, ["old", h("select", { multiple: false })]);
+
+  assert.throws(
+    () =>
+      reconcileChildren(parent, [
+        "new",
+        h("select", { multiple: false, value: ["first", "third"] }),
+      ]),
+    /scalar value/,
+  );
+
+  assert.equal(oldText.textContent, "old");
+});
+
+test("does not attach a portal if reconciliation fails", () => {
+  const parent = document.createElement("div");
+  const target = document.createElement("div");
+
+  assert.throws(
+    () =>
+      reconcileChildren(parent, [
+        h(Portal, { target }, "portal content"),
+        h("input", { type: "file", value: "non-empty" }),
+      ]),
+    /Cannot set a non-empty "value"/,
+  );
+
+  assert.equal(target.childElementCount, 0);
+});
+
+test("does not move an existing portal if reconciliation fails", () => {
+  const parent = document.createElement("div");
+  const firstTarget = document.createElement("div");
+  const secondTarget = document.createElement("div");
+
+  reconcileChildren(parent, [
+    h(Portal, { target: firstTarget }, "portal content"),
+  ]);
+
+  assert.equal(firstTarget.childElementCount, 1);
+
+  assert.throws(
+    () =>
+      reconcileChildren(parent, [
+        h(Portal, { target: secondTarget }, "portal content"),
+        h("input", { type: "file", value: "non-empty" }),
+      ]),
+    /Cannot set a non-empty "value"/,
+  );
+
+  assert.equal(firstTarget.childElementCount, 1);
+  assert.equal(secondTarget.childElementCount, 0);
+});
+
+test("does not partially commit if an existing component host render fails", () => {
+  const parent = document.createElement("div");
+  const oldText = document.createTextNode("old");
+  parent.append(oldText);
+  document.body.append(parent);
+
+  const ThrowingComponent = ({ shouldThrow }: { shouldThrow: boolean }) => {
+    if (shouldThrow) {
+      throw new Error("component render failed");
+    }
+
+    return "component content";
+  };
+
+  reconcileChildren(parent, [
+    "old",
+    h(ThrowingComponent, { shouldThrow: false }),
+  ]);
+
+  assert.throws(
+    () =>
+      reconcileChildren(parent, [
+        "new",
+        h(ThrowingComponent, { shouldThrow: true }),
+      ]),
+    /component render failed/,
+  );
+
+  assert.equal(oldText.textContent, "old");
+  parent.remove();
+});
+
+test("does not partially commit if a new component host render fails", () => {
+  const parent = document.createElement("div");
+  const oldText = document.createTextNode("old");
+  parent.append(oldText);
+  document.body.append(parent);
+
+  const ThrowingComponent = ({ shouldThrow }: { shouldThrow: boolean }) => {
+    if (shouldThrow) {
+      throw new Error("component render failed");
+    }
+
+    return "component content";
+  };
+
+  assert.throws(
+    () =>
+      reconcileChildren(parent, [
+        "new",
+        h(ThrowingComponent, { shouldThrow: true }),
+      ]),
+    /component render failed/,
+  );
+
+  assert.equal(oldText.textContent, "old");
+  assert.equal(parent.firstChild, oldText);
+  parent.remove();
+});
+
+test("does not render a new component host twice when connected", () => {
+  const parent = document.createElement("div");
+  document.body.append(parent);
+
+  let renders = 0;
+
+  const CountedComponent = ({ label }: { label: string }) => {
+    renders += 1;
+    return label;
+  };
+
+  reconcileChildren(parent, [h(CountedComponent, { label: "mounted" })]);
+
+  assert.equal(renders, 1);
+  assert.equal(parent.childElementCount, 1);
+  parent.remove();
+});
+
+test("does not partially commit when a DOM mutation fails", () => {
+  const parent = document.createElement("div");
+  const oldText = document.createTextNode("old");
+  parent.append(oldText);
+
+  parent.insertBefore = () => {
+    throw new Error("forced commit failure");
+  };
+
+  assert.throws(
+    () => reconcileChildren(parent, ["new", h("span", {}, "new child")]),
+    /forced commit failure/,
+  );
+
+  assert.equal(oldText.textContent, "old");
+  assert.equal(parent.childNodes.length, 1);
+  assert.equal(parent.firstChild, oldText);
+});
+
+test("continues rolling back when a rollback fails", () => {
+  const parent = document.createElement("div");
+  const firstText = document.createTextNode("old first");
+  const secondText = document.createTextNode("old second");
+  parent.append(firstText, secondText);
+
+  let secondTextValue: string | null = "old second";
+
+  Object.defineProperty(secondText, "textContent", {
+    configurable: true,
+    get: () => secondTextValue,
+    set: (value: string | null) => {
+      if (value === "new second") {
+        throw new Error("forced commit failure");
+      }
+
+      if (value === "old second") {
+        throw new Error("forced rollback failure");
+      }
+
+      secondTextValue = value;
+    },
+  });
+
+  let thrown: unknown;
+
+  try {
+    reconcileChildren(parent, ["new first", "new second"]);
+  } catch (error) {
+    thrown = error;
+  }
+
+  assert.ok(thrown instanceof AggregateError);
+  assert.equal(thrown.errors.length, 1);
+  assert.match(String(thrown.cause), /forced commit failure/);
+  assert.match(String(thrown.errors[0]), /forced rollback failure/);
+  assert.equal(firstText.textContent, "old first");
+  assert.equal(secondText.textContent, "old second");
 });

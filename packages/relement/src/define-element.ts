@@ -49,9 +49,15 @@ export function defineElement<TProps extends object>(
     }
 
     private update(): void {
-      const view = this.#hooks.render(() => render(this.readProps()));
-      reconcileChildren(this.#shadowRoot, [view], this.#styleElement);
-      this.#hooks.commitEffects();
+      try {
+        const view = this.#hooks.render(() => render(this.readProps()));
+        reconcileChildren(this.#shadowRoot, [view], this.#styleElement);
+        this.#hooks.commitStateUpdates();
+        this.#hooks.commitEffects();
+      } catch (error) {
+        this.#hooks.abortStateUpdates();
+        throw error;
+      }
     }
   }
 

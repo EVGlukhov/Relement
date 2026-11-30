@@ -7,11 +7,17 @@ import type {
   Hooks,
   RefSlot,
   StateSlot,
+  PendingStateUpdates,
 } from "./types.js";
 import { createUseRef } from "./use-ref.js";
 import { createUseState } from "./use-state.js";
 import { createUseEffect, createUseLayoutEffect } from "./use-effect.js";
 import { createUseMemo } from "./use-memo.js";
+import { UpdatePriority, updateScheduler } from "../core/scheduler.js";
+import {
+  getCurrentUpdatePriority,
+  withUpdatePriority,
+} from "../core/update-priority.js";
 
 function scheduleAfterPaint(callback: () => void): void {
   if (typeof globalThis.requestAnimationFrame === "function") {
@@ -22,6 +28,15 @@ function scheduleAfterPaint(callback: () => void): void {
     globalThis.setTimeout(callback, 0);
   }
 }
+
+type StateDraft = {
+  priority: UpdatePriority;
+  values: Map<StateSlot, unknown>;
+  baseValues: Map<StateSlot, unknown>;
+  pendingUpdates: Map<StateSlot, PendingStateUpdates[]>;
+  sourceUpdateCounts: Map<StateSlot, number>;
+  hasPendingUpdates: boolean;
+};
 
 export class HookRuntime implements HookContext {
   #slots: HookSlot[] = [];
@@ -34,12 +49,22 @@ export class HookRuntime implements HookContext {
   #committingEffects = false;
   #hooks: Hooks;
   #passiveEffectsScheduled = false;
-  #updateScheduled = false;
-  #updateGeneration = 0;
+  #scheduledPriority: UpdatePriority | undefined;
+  #runScheduledUpdate: () => void;
+  #stateDraft: StateDraft | undefined;
 
   constructor(requestUpdate: () => void, isConnected: () => boolean) {
     this.#requestUpdate = requestUpdate;
     this.#isConnected = isConnected;
+
+    this.#runScheduledUpdate = () => {
+      const priority = this.#scheduledPriority ?? "urgent";
+      this.#scheduledPriority = undefined;
+
+      if (this.#isConnected()) {
+        withUpdatePriority(priority, this.#requestUpdate);
+      }
+    };
 
     this.#hooks = {
       useState: createUseState(this),
@@ -55,7 +80,12 @@ export class HookRuntime implements HookContext {
     const existingSlot = this.#slots[index];
 
     if (!existingSlot) {
-      const slot: StateSlot = { kind: "state", value: initialValue };
+      const slot: StateSlot = {
+        kind: "state",
+        value: initialValue,
+        baseValue: initialValue,
+        pendingUpdates: [],
+      };
       this.#slots[index] = slot;
       return slot;
     }
@@ -129,21 +159,16 @@ export class HookRuntime implements HookContext {
     return this.#isConnected();
   }
 
-  requestUpdate(): void {
-    if (this.#updateScheduled) return;
+  requestUpdate(priority = getCurrentUpdatePriority()): void {
+    if (!this.#isConnected()) return;
 
-    this.#updateScheduled = true;
-    const generation = this.#updateGeneration;
+    const scheduledPriority =
+      this.#scheduledPriority === "urgent" || priority === "urgent"
+        ? "urgent"
+        : "transition";
 
-    queueMicrotask(() => {
-      if (generation !== this.#updateGeneration) return;
-
-      this.#updateScheduled = false;
-
-      if (this.#isConnected()) {
-        this.#requestUpdate();
-      }
-    });
+    this.#scheduledPriority = scheduledPriority;
+    updateScheduler.schedule(this.#runScheduledUpdate, scheduledPriority);
   }
 
   enqueueEffect(slot: EffectSlot): void {
@@ -154,24 +179,120 @@ export class HookRuntime implements HookContext {
     this.#pendingLayoutEffects.add(slot);
   }
 
+  #createStateDraft(priority: UpdatePriority): StateDraft {
+    const draft: StateDraft = {
+      priority,
+      values: new Map(),
+      baseValues: new Map(),
+      pendingUpdates: new Map(),
+      sourceUpdateCounts: new Map(),
+      hasPendingUpdates: false,
+    };
+
+    for (const slot of this.#slots) {
+      if (slot?.kind !== "state") continue;
+
+      draft.sourceUpdateCounts.set(slot, slot.pendingUpdates.length);
+
+      let value = slot.baseValue;
+      let baseValue = value;
+      let hasSkippedUpdate = false;
+      const pendingUpdates: PendingStateUpdates[] = [];
+
+      for (const update of slot.pendingUpdates) {
+        const shouldApply =
+          priority === "transition" || update.priority === "urgent";
+
+        if (!shouldApply) {
+          if (!hasSkippedUpdate) baseValue = value;
+          hasSkippedUpdate = true;
+          pendingUpdates.push(update);
+          continue;
+        }
+
+        value =
+          update.hasEagerValue && Object.is(value, update.eagerBase)
+            ? update.eagerValue
+            : update.apply(value);
+
+        if (hasSkippedUpdate) pendingUpdates.push(update);
+      }
+
+      draft.values.set(slot, value);
+      draft.baseValues.set(slot, hasSkippedUpdate ? baseValue : value);
+      draft.pendingUpdates.set(slot, pendingUpdates);
+      draft.hasPendingUpdates ||= pendingUpdates.length > 0;
+    }
+
+    return draft;
+  }
+
+  readStateValue(slot: StateSlot): unknown {
+    if (this.#stateDraft?.values.has(slot)) {
+      return this.#stateDraft.values.get(slot);
+    }
+
+    return slot.value;
+  }
+
+  commitStateUpdates(): void {
+    const draft = this.#stateDraft;
+    if (!draft) return;
+
+    for (const [slot, value] of draft.values) {
+      const sourceCount = draft.sourceUpdateCounts.get(slot) ?? 0;
+      const updatesAddedSinceDraft = slot.pendingUpdates.slice(sourceCount);
+
+      slot.value = value;
+      slot.baseValue = draft.baseValues.get(slot);
+      slot.pendingUpdates = [
+        ...(draft.pendingUpdates.get(slot) ?? []),
+        ...updatesAddedSinceDraft,
+      ];
+    }
+
+    this.#stateDraft = undefined;
+
+    if (
+      draft.priority === "urgent" &&
+      draft.hasPendingUpdates &&
+      this.#isConnected()
+    ) {
+      this.requestUpdate("transition");
+    }
+  }
+
+  abortStateUpdates(): void {
+    this.#stateDraft = undefined;
+  }
+
   render<T>(render: () => T): T {
     this.#hookIndex = 0;
 
-    const view = withActiveHooks(this.#hooks, render);
-    const hookCount = this.#hookIndex;
+    this.abortStateUpdates();
 
-    if (
-      this.#expectedHookCount !== undefined &&
-      hookCount !== this.#expectedHookCount
-    ) {
-      throw new Error(
-        "The number of hooks changed. " +
-          "Call hooks in the same order on every render.",
-      );
+    try {
+      this.#stateDraft = this.#createStateDraft(getCurrentUpdatePriority());
+
+      const view = withActiveHooks(this.#hooks, render);
+      const hookCount = this.#hookIndex;
+
+      if (
+        this.#expectedHookCount !== undefined &&
+        hookCount !== this.#expectedHookCount
+      ) {
+        throw new Error(
+          "The number of hooks changed. " +
+            "Call hooks in the same order on every render.",
+        );
+      }
+
+      this.#expectedHookCount = hookCount;
+      return view;
+    } catch (error) {
+      this.abortStateUpdates();
+      throw error;
     }
-
-    this.#expectedHookCount = hookCount;
-    return view;
   }
 
   commitEffects(): void {
@@ -239,8 +360,9 @@ export class HookRuntime implements HookContext {
   }
 
   disconnect(): void {
-    this.#updateGeneration += 1;
-    this.#updateScheduled = false;
+    updateScheduler.cancel(this.#runScheduledUpdate);
+    this.#scheduledPriority = undefined;
+    this.abortStateUpdates();
     this.#pendingEffects.clear();
     this.#pendingLayoutEffects.clear();
 
