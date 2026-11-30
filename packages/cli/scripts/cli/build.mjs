@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, relative, resolve, sep } from "node:path";
 import { build, transform } from "esbuild";
 import postcss from "postcss";
@@ -58,6 +58,20 @@ export async function runBuild(
   const htmlPath = resolve(sourceRoot, config.html);
   const outputRoot = resolve(projectRoot, "dist");
   const assetsRoot = resolve(outputRoot, "assets");
+
+  await mkdir(outputRoot, { recursive: true });
+  try {
+    await cp(resolve(projectRoot, "public"), outputRoot, { recursive: true });
+  } catch (error) {
+    if (
+      typeof error !== "object" ||
+      error === null ||
+      !("code" in error) ||
+      error.code !== "ENOENT"
+    ) {
+      throw error;
+    }
+  }
 
   const importMetaEnv = await loadClientEnv(
     projectRoot,
@@ -120,6 +134,5 @@ export async function runBuild(
     outputHtml = outputHtml.replace(/<\/head>/i, `     ${links}\n  </head>`);
   }
 
-  await mkdir(outputRoot, { recursive: true });
   await writeFile(resolve(outputRoot, "index.html"), outputHtml);
 }

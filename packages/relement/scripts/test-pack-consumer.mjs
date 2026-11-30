@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
   cpSync,
+  existsSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -83,6 +84,29 @@ try {
     cwd: temporaryDirectory,
     stdio: "inherit",
   });
+  execFileSync(
+    join(temporaryDirectory, "node_modules", ".bin", "relement"),
+    ["create", "generated-app"],
+    { cwd: temporaryDirectory, stdio: "inherit" },
+  );
+  assert.ok(existsSync(join(temporaryDirectory, "generated-app", ".gitignore")));
+  assert.ok(existsSync(join(temporaryDirectory, "generated-app", "README.md")));
+  assert.ok(existsSync(join(temporaryDirectory, "generated-app", ".env.example")));
+  assert.ok(
+    existsSync(join(temporaryDirectory, "generated-app", "public", "favicon.svg")),
+  );
+  assert.match(
+    readFileSync(join(temporaryDirectory, "generated-app", "README.md"), "utf8"),
+    /^# generated-app/m,
+  );
+  execFileSync(
+    join(temporaryDirectory, "node_modules", ".bin", "relement"),
+    ["build"],
+    { cwd: join(temporaryDirectory, "generated-app"), stdio: "inherit" },
+  );
+  assert.ok(
+    existsSync(join(temporaryDirectory, "generated-app", "dist", "favicon.svg")),
+  );
   cpSync(
     join(packageDirectory, "fixtures", "consumer-smoke.tsx"),
     consumerPath,

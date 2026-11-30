@@ -1,4 +1,4 @@
-import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { logSuccess } from "../logger.mjs";
@@ -24,6 +24,18 @@ export async function createProject(projectName) {
   packageJson.name = projectName;
 
   await writeFile(packagePath, `${JSON.stringify(packageJson, null, 2)}\n`);
+
+  const readmePath = resolve(destination, "README.md");
+  const readme = await readFile(readmePath, "utf8");
+  await writeFile(
+    readmePath,
+    readme.replaceAll("__PROJECT_NAME__", projectName),
+  );
+
+  await rename(
+    resolve(destination, "gitignore"),
+    resolve(destination, ".gitignore"),
+  );
 
   logSuccess(`Created project "${projectName}".`);
 }
