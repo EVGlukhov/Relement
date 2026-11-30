@@ -6,6 +6,9 @@ export class UpdateScheduler {
   #urgentTasks = new Set<ScheduledTask>();
   #transitionTasks = new Set<ScheduledTask>();
   #flushScheduled = false;
+  #runningTask: ScheduledTask | undefined;
+  #runningPriority: UpdatePriority | undefined;
+  #yieldAfterCurrentTask = false;
 
   schedule(task: ScheduledTask, priority: UpdatePriority = "urgent"): void {
     if (priority === "urgent") {
@@ -13,37 +16,74 @@ export class UpdateScheduler {
       this.#urgentTasks.add(task);
     } else if (!this.#urgentTasks.has(task)) {
       this.#transitionTasks.add(task);
+
+      if (
+        task === this.#runningTask &&
+        this.#runningPriority === "transition"
+      ) {
+        this.#yieldAfterCurrentTask = true;
+      }
     }
 
     this.#scheduleFlush();
   }
 
-  #scheduleFlush(): void {
+  #scheduleFlush(yieldToHost = false): void {
     if (this.#flushScheduled) return;
 
     this.#flushScheduled = true;
-    queueMicrotask(() => this.#flush());
+    const flush = (): void => this.#flush();
+
+    if (yieldToHost) {
+      setTimeout(flush, 0);
+    } else {
+      queueMicrotask(flush);
+    }
   }
 
   #flush(): void {
+    let yieldToHost = false;
+
     try {
       while (this.#urgentTasks.size > 0 || this.#transitionTasks.size > 0) {
+        const priority: UpdatePriority =
+          this.#urgentTasks.size > 0 ? "urgent" : "transition";
         const queue =
-          this.#urgentTasks.size > 0
-            ? this.#urgentTasks
-            : this.#transitionTasks;
+          priority === "urgent" ? this.#urgentTasks : this.#transitionTasks;
         const task = queue.values().next().value;
 
         if (task === undefined) break;
 
         queue.delete(task);
-        task();
+        this.#runningTask = task;
+        this.#runningPriority = priority;
+        this.#yieldAfterCurrentTask = false;
+
+        let taskRequestedYield = false;
+
+        try {
+          task();
+        } finally {
+          this.#runningTask = undefined;
+          this.#runningPriority = undefined;
+          taskRequestedYield = this.#yieldAfterCurrentTask;
+          this.#yieldAfterCurrentTask = false;
+        }
+
+        if (
+          taskRequestedYield &&
+          this.#urgentTasks.size === 0 &&
+          this.#transitionTasks.size > 0
+        ) {
+          yieldToHost = true;
+          break;
+        }
       }
     } finally {
       this.#flushScheduled = false;
 
       if (this.#urgentTasks.size > 0 || this.#transitionTasks.size > 0) {
-        this.#scheduleFlush();
+        this.#scheduleFlush(yieldToHost);
       }
     }
   }

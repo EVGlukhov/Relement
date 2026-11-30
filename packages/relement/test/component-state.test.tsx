@@ -2,6 +2,7 @@ import { Window } from "happy-dom";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createMount, queryAllDeep, queryDeep } from "./helpers/dom.js";
+import { withUpdatePriority } from "../src/core/update-priority.js";
 
 const dom = new Window();
 
@@ -14,7 +15,7 @@ Object.assign(globalThis, {
   FormData: dom.window.FormData,
 });
 
-const { createRoot, useState, useActionState } =
+const { createRoot, useState, useActionState, useLayoutEffect } =
   await import("../src/index.js");
 
 const mount = createMount(createRoot);
@@ -486,6 +487,88 @@ test("keeps controlled value and defaultValue separate for a select", () => {
   const rerenderedOptions = rerenderedSelect.querySelectorAll("option");
   assert.equal(rerenderedSelect.value, "first");
   assert.equal(rerenderedOptions[1]?.defaultSelected, true);
+
+  host.remove();
+});
+
+test("runs an urgent update between transition render slices", async () => {
+  const itemCount = 40;
+  const events: string[] = [];
+  let hostAtUrgent: HTMLElement | undefined;
+  let rowsAtUrgent = -1;
+  let startTransition = (): void => {};
+  let resolveCompleted = (): void => {};
+  const completed = new Promise<void>((resolve) => {
+    resolveCompleted = () => resolve();
+  });
+
+  function TransitionSliceRow({
+    index,
+    count,
+  }: {
+    index: number;
+    count: number;
+  }) {
+    if (count === itemCount && index === itemCount - 1) {
+      events.push("last-row");
+    }
+
+    return <li>{index}</li>;
+  }
+
+  function TransitionSliceApp() {
+    const [rows, setRows] = useState<number[]>([]);
+    const [urgent, setUrgent] = useState(false);
+
+    useLayoutEffect(() => {
+      if (rows.length === itemCount) {
+        resolveCompleted();
+      }
+    });
+
+    startTransition = () => {
+      withUpdatePriority("transition", () => {
+        setRows(Array.from({ length: itemCount }, (_, index) => index));
+      });
+
+      setTimeout(() => {
+        if (!hostAtUrgent) {
+          throw new Error("Test host is not mounted.");
+        }
+
+        rowsAtUrgent = queryAllDeep(hostAtUrgent, "li").length;
+        setUrgent(true);
+      }, 0);
+    };
+
+    if (urgent) events.push("urgent-render");
+
+    return (
+      <main>
+        <p>Result</p>
+        <ul>
+          {rows.map((index) => (
+            <TransitionSliceRow key={index} index={index} count={rows.length} />
+          ))}
+        </ul>
+      </main>
+    );
+  }
+
+  const { host } = mount(<TransitionSliceApp />);
+  hostAtUrgent = host;
+
+  startTransition();
+  await completed;
+
+  assert.equal(rowsAtUrgent, 0);
+
+  const urgentIndex = events.indexOf("urgent-render");
+  const lastRowIndex = events.indexOf("last-row");
+
+  assert.notEqual(urgentIndex, -1);
+  assert.ok(urgentIndex < lastRowIndex);
+  assert.equal(queryAllDeep(host, "li").length, itemCount);
 
   host.remove();
 });

@@ -60,3 +60,33 @@ test("does not interrupt a task already in progress", async () => {
     "transition-next",
   ]);
 });
+
+test("runs urgent work between transition slices", async () => {
+  const scheduler = new UpdateScheduler();
+  const events: string[] = [];
+
+  await new Promise<void>((resolve) => {
+    let slice = 0;
+
+    const transitionSlice = (): void => {
+      if (slice === 0) {
+        slice += 1;
+        events.push("transition-1");
+
+        setTimeout(() => {
+          scheduler.schedule(() => events.push("urgent"), "urgent");
+        }, 0);
+
+        scheduler.schedule(transitionSlice, "transition");
+        return;
+      }
+
+      events.push("transition-2");
+      resolve();
+    };
+
+    scheduler.schedule(transitionSlice, "transition");
+  });
+
+  assert.deepEqual(events, ["transition-1", "urgent", "transition-2"]);
+});

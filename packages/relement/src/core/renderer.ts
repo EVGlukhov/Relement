@@ -16,6 +16,11 @@ import {
   isPromiseLike,
   isStyleObject,
 } from "./type-guards.js";
+import { updateScheduler } from "./scheduler.js";
+import {
+  getCurrentUpdatePriority,
+  withUpdatePriority,
+} from "./update-priority.js";
 
 const nodeKeys = new WeakMap<Node, VNodeKey>();
 const selectDefaultValues = new WeakMap<
@@ -40,7 +45,7 @@ interface FunctionComponentHost extends HTMLElement {
     errorBoundary?: ErrorBoundaryContext,
     props?: Readonly<Record<string, unknown>>,
     plan?: RenderPlan,
-  ): void;
+  ): RenderPreparation<void>;
 }
 
 interface ErrorBoundaryContext {
@@ -57,6 +62,8 @@ type RenderPlan = {
   afterMutations: Array<() => void>;
   aborts: Array<() => void>;
 };
+
+type RenderPreparation<T = void> = Generator<void, T, void>;
 
 const elementProps = new WeakMap<
   HTMLElement,
@@ -100,6 +107,16 @@ function getComponentTag(component: FunctionComponent): string {
     .replace(/^-+|-+$/g, "");
 
   return `r-${name || "anonymous"}`;
+}
+
+function runPreparationToCompletion<T>(preparation: RenderPreparation<T>): T {
+  let result = preparation.next();
+
+  while (!result.done) {
+    result = preparation.next();
+  }
+
+  return result.value;
 }
 
 function disposePortals(node: Node): void {
@@ -419,13 +436,13 @@ function updateElementProps(
   elementProps.set(element, props);
 }
 
-function reconcilePortal(
+function* reconcilePortal(
   current: ChildNode | undefined,
   vnode: VNode,
   plan: RenderPlan,
   suspenseBoundary?: SuspenseBoundary,
   errorBoundary?: ErrorBoundaryContext,
-): Comment {
+): RenderPreparation<Comment> {
   const target = vnode.props.target;
 
   if (!isPortalTarget(target)) {
@@ -494,7 +511,7 @@ function reconcilePortal(
     });
   }
 
-  prepareChildren(
+  yield* prepareChildren(
     state.container,
     vnode.children,
     plan,
@@ -506,13 +523,13 @@ function reconcilePortal(
   return anchor;
 }
 
-function reconcileChild(
+function* reconcileChild(
   current: ChildNode | undefined,
   child: VNodeChild,
   plan: RenderPlan,
   suspenseBoundary?: SuspenseBoundary,
   errorBoundary?: ErrorBoundaryContext,
-): Node {
+): RenderPreparation<Node> {
   if (typeof child === "string" || typeof child === "number") {
     const text = String(child);
 
@@ -546,7 +563,7 @@ function reconcileChild(
   }
 
   if (vnode.type === Portal) {
-    return reconcilePortal(
+    return yield* reconcilePortal(
       current,
       vnode,
       plan,
@@ -567,7 +584,7 @@ function reconcileChild(
 
     if (isFunctionComponentHost(current)) {
       if (current.matchesComponent(component)) {
-        current.updateComponent(
+        yield* current.updateComponent(
           component,
           renderComponent,
           suspenseBoundary,
@@ -582,7 +599,7 @@ function reconcileChild(
 
     const host = document.createElement(tag) as FunctionComponentHost;
 
-    host.updateComponent(
+    yield* host.updateComponent(
       component,
       renderComponent,
       suspenseBoundary,
@@ -664,7 +681,7 @@ function reconcileChild(
       ? [String(vnode.props.defaultValue)]
       : vnode.children;
 
-  prepareChildren(
+  yield* prepareChildren(
     element,
     children,
     plan,
@@ -728,32 +745,7 @@ function reconcileChild(
   return element;
 }
 
-export function reconcileChildren(
-  parent: HTMLElement | ShadowRoot,
-  children: readonly VNodeChild[],
-  styleElement?: HTMLStyleElement,
-  suspenseBoundary?: SuspenseBoundary,
-  errorBoundary?: ErrorBoundaryContext,
-): void {
-  const plan: RenderPlan = { mutations: [], afterMutations: [], aborts: [] };
-
-  try {
-    prepareChildren(
-      parent,
-      children,
-      plan,
-      styleElement,
-      suspenseBoundary,
-      errorBoundary,
-    );
-  } catch (error) {
-    for (const abort of plan.aborts) {
-      abort();
-    }
-
-    throw error;
-  }
-
+function commitRenderPlan(plan: RenderPlan): void {
   const attempted: PlannedMutation[] = [];
 
   try {
@@ -796,14 +788,45 @@ export function reconcileChildren(
   }
 }
 
-function prepareChildren(
+export function reconcileChildren(
+  parent: HTMLElement | ShadowRoot,
+  children: readonly VNodeChild[],
+  styleElement?: HTMLStyleElement,
+  suspenseBoundary?: SuspenseBoundary,
+  errorBoundary?: ErrorBoundaryContext,
+): void {
+  const plan: RenderPlan = { mutations: [], afterMutations: [], aborts: [] };
+
+  try {
+    runPreparationToCompletion(
+      prepareChildren(
+        parent,
+        children,
+        plan,
+        styleElement,
+        suspenseBoundary,
+        errorBoundary,
+      ),
+    );
+  } catch (error) {
+    for (const abort of plan.aborts) {
+      abort();
+    }
+
+    throw error;
+  }
+
+  commitRenderPlan(plan);
+}
+
+function* prepareChildren(
   parent: HTMLElement | ShadowRoot,
   children: readonly VNodeChild[],
   plan: RenderPlan,
   styleElement?: HTMLStyleElement,
   suspenseBoundary?: SuspenseBoundary,
   errorBoundary?: ErrorBoundaryContext,
-): void {
+): RenderPreparation {
   const nextChildren = flattenChildren(children);
 
   if (styleElement) {
@@ -877,7 +900,7 @@ function prepareChildren(
             (node) => !usedNodes.has(node) && nodeKeys.get(node) === key,
           );
 
-    const next = reconcileChild(
+    const next = yield* reconcileChild(
       current,
       child,
       plan,
@@ -909,6 +932,8 @@ function prepareChildren(
         }
       },
     });
+
+    yield;
   }
 
   const originalLocations = new Map<
@@ -1007,6 +1032,10 @@ function ensureComponentHost(component: FunctionComponent): string {
     #hasCapturedError = false;
     #props: Readonly<Record<string, unknown>> = {};
     #skipNextConnectedUpdate = false;
+    #transitionPlan: RenderPlan | undefined;
+    #transitionPreparation: RenderPreparation<void> | undefined;
+    #transitionErrorBoundary: ErrorBoundaryContext | undefined;
+    #transitionContinuation = (): void => this.continueTransition();
 
     constructor() {
       super();
@@ -1040,6 +1069,7 @@ function ensureComponentHost(component: FunctionComponent): string {
     disconnectedCallback(): void {
       this.#unsubscribeHotUpdate?.();
       this.#unsubscribeHotUpdate = undefined;
+      this.cancelTransitionPreparation();
       this.#hooks.disconnect();
     }
 
@@ -1047,14 +1077,14 @@ function ensureComponentHost(component: FunctionComponent): string {
       return this.#component === candidate;
     }
 
-    updateComponent(
+    *updateComponent(
       nextComponent: FunctionComponent,
       renderComponent: () => VNodeChild,
       suspenseBoundary?: SuspenseBoundary,
       errorBoundary?: ErrorBoundaryContext,
       props?: Readonly<Record<string, unknown>>,
       plan?: RenderPlan,
-    ): void {
+    ): RenderPreparation<void> {
       this.#component = nextComponent;
       this.#renderComponent = renderComponent;
       this.#parentSuspenseBoundary = suspenseBoundary;
@@ -1074,9 +1104,71 @@ function ensureComponentHost(component: FunctionComponent): string {
           this.#skipNextConnectedUpdate = true;
         }
 
-        this.update(plan);
+        yield* this.prepareUpdate(plan);
       } else if (this.isConnected) {
         this.update();
+      }
+    }
+
+    private cancelTransitionPreparation(): void {
+      updateScheduler.cancel(this.#transitionContinuation);
+
+      const plan = this.#transitionPlan;
+      this.#transitionPlan = undefined;
+      this.#transitionPreparation = undefined;
+      this.#transitionErrorBoundary = undefined;
+
+      for (const abort of plan?.aborts ?? []) {
+        abort();
+      }
+    }
+
+    private startTransitionPreparation(): void {
+      this.cancelTransitionPreparation();
+
+      const plan: RenderPlan = {
+        mutations: [],
+        afterMutations: [],
+        aborts: [],
+      };
+
+      this.#transitionPlan = plan;
+      this.#transitionPreparation = this.prepareUpdate(plan);
+      updateScheduler.schedule(this.#transitionContinuation, "transition");
+    }
+
+    private continueTransition(): void {
+      const plan = this.#transitionPlan;
+      const preparation = this.#transitionPreparation;
+
+      if (!plan || !preparation) return;
+
+      try {
+        withUpdatePriority("transition", () => {
+          const result = preparation.next();
+
+          if (!result.done) {
+            updateScheduler.schedule(
+              this.#transitionContinuation,
+              "transition",
+            );
+            return;
+          }
+
+          const errorBoundary = this.#transitionErrorBoundary;
+          this.#transitionPlan = undefined;
+          this.#transitionPreparation = undefined;
+          this.#transitionErrorBoundary = undefined;
+
+          try {
+            commitRenderPlan(plan);
+          } catch (error) {
+            this.handleUpdateError(error, errorBoundary);
+          }
+        });
+      } catch (error) {
+        this.cancelTransitionPreparation();
+        throw error;
       }
     }
 
@@ -1141,7 +1233,7 @@ function ensureComponentHost(component: FunctionComponent): string {
       throw error;
     }
 
-    private update(plan?: RenderPlan): void {
+    private *prepareUpdate(plan?: RenderPlan): RenderPreparation<void> {
       const currentComponent = this.#component;
 
       if (!currentComponent) {
@@ -1160,6 +1252,10 @@ function ensureComponentHost(component: FunctionComponent): string {
       const errorBoundaryForView = showingErrorFallback
         ? this.#parentErrorBoundary
         : this.#errorBoundary;
+
+      if (plan) {
+        this.#transitionErrorBoundary = errorBoundaryForView;
+      }
 
       const childSuspenseBoundary =
         isSuspenseBoundary && this.#showFallback
@@ -1189,7 +1285,7 @@ function ensureComponentHost(component: FunctionComponent): string {
         if (plan) {
           plan.aborts.push(() => this.#hooks.abortStateUpdates());
 
-          prepareChildren(
+          yield* prepareChildren(
             this.#shadowRoot,
             [view],
             plan,
@@ -1221,6 +1317,15 @@ function ensureComponentHost(component: FunctionComponent): string {
       } catch (error) {
         this.handleUpdateError(error, errorBoundaryForView);
       }
+    }
+
+    private update(): void {
+      if (getCurrentUpdatePriority() === "transition") {
+        this.startTransitionPreparation();
+        return;
+      }
+      this.cancelTransitionPreparation();
+      runPreparationToCompletion(this.prepareUpdate());
     }
   }
 
