@@ -36,6 +36,7 @@ type StateDraft = {
   pendingUpdates: Map<StateSlot, PendingStateUpdates[]>;
   sourceUpdateCounts: Map<StateSlot, number>;
   hasPendingUpdates: boolean;
+  appliedUpdates: PendingStateUpdates[];
 };
 
 export class HookRuntime implements HookContext {
@@ -187,6 +188,7 @@ export class HookRuntime implements HookContext {
       pendingUpdates: new Map(),
       sourceUpdateCounts: new Map(),
       hasPendingUpdates: false,
+      appliedUpdates: [],
     };
 
     for (const slot of this.#slots) {
@@ -214,6 +216,8 @@ export class HookRuntime implements HookContext {
           update.hasEagerValue && Object.is(value, update.eagerBase)
             ? update.eagerValue
             : update.apply(value);
+
+        draft.appliedUpdates.push(update);
 
         if (hasSkippedUpdate) pendingUpdates.push(update);
       }
@@ -252,6 +256,10 @@ export class HookRuntime implements HookContext {
     }
 
     this.#stateDraft = undefined;
+
+    for (const update of draft.appliedUpdates) {
+      update.transitionScope?.completeUpdate();
+    }
 
     if (
       draft.priority === "urgent" &&

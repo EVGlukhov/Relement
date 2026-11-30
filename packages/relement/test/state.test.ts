@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Portal, useLayoutEffect, useMemo } from "../src/index.js";
 import { HookRuntime } from "../src/hooks/runtime.js";
-import { withUpdatePriority } from "../src/core/update-priority.js";
+import {
+  TransitionScope,
+  withUpdatePriority,
+} from "../src/core/update-priority.js";
 
 const dom = new Window();
 
@@ -740,4 +743,35 @@ test("continues rolling back when a rollback fails", () => {
   assert.match(String(thrown.errors[0]), /forced rollback failure/);
   assert.equal(firstText.textContent, "old first");
   assert.equal(secondText.textContent, "old second");
+});
+
+test("completes transition scope after its state update commits", async () => {
+  const runtime = new HookRuntime(noop, () => true);
+  let setCount: (value: number) => void = noop;
+
+  const render = (): number => {
+    const [count, updateCount] = useState(0);
+    setCount = updateCount;
+    return count;
+  };
+
+  assert.equal(runtime.render(render), 0);
+  runtime.commitStateUpdates();
+
+  const scope = new TransitionScope();
+  withUpdatePriority("transition", () => setCount(1), scope);
+  scope.finish();
+
+  assert.equal(scope.isPending, true);
+
+  assert.equal(
+    withUpdatePriority("transition", () => runtime.render(render)),
+    1,
+  );
+  runtime.commitStateUpdates();
+
+  await scope.completion;
+  assert.equal(scope.isPending, false);
+
+  runtime.disconnect();
 });

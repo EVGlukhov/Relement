@@ -3,6 +3,8 @@ import test from "node:test";
 import {
   getCurrentUpdatePriority,
   withUpdatePriority,
+  TransitionScope,
+  getCurrentTransitionScope,
 } from "../src/core/update-priority.js";
 
 test("defaults to urgent priority and restores nested priorities", () => {
@@ -34,4 +36,42 @@ test("restores priority when the callback throws", () => {
   );
 
   assert.equal(getCurrentUpdatePriority(), "urgent");
+});
+
+test("restores transition scope across nested priorities", () => {
+  const scope = new TransitionScope();
+
+  withUpdatePriority(
+    "transition",
+    () => {
+      assert.equal(getCurrentTransitionScope(), scope);
+
+      withUpdatePriority("urgent", () => {
+        assert.equal(getCurrentTransitionScope(), undefined);
+      });
+
+      assert.equal(getCurrentTransitionScope(), scope);
+    },
+    scope,
+  );
+
+  assert.equal(getCurrentTransitionScope(), undefined);
+});
+
+test("stays pending until the callback and all updates complete", async () => {
+  const scope = new TransitionScope();
+
+  scope.trackUpdate();
+  scope.trackUpdate();
+  scope.finish();
+
+  assert.equal(scope.isPending, true);
+
+  scope.completeUpdate();
+  assert.equal(scope.isPending, true);
+
+  scope.completeUpdate();
+  await scope.completion;
+
+  assert.equal(scope.isPending, false);
 });

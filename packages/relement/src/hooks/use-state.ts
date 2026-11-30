@@ -1,6 +1,9 @@
 import { getActiveHooks } from "./dispatcher.js";
 import type { HookContext, Hooks, StateSetter } from "./types.js";
-import { getCurrentUpdatePriority } from "../core/update-priority.js";
+import {
+  getCurrentUpdatePriority,
+  getCurrentTransitionScope,
+} from "../core/update-priority.js";
 
 export function createUseState(context: HookContext): Hooks["useState"] {
   return <T>(initialValue: T): [T, StateSetter<T>] => {
@@ -19,16 +22,24 @@ export function createUseState(context: HookContext): Hooks["useState"] {
       if (hasEagerValue && Object.is(eagerBase, eagerValue)) return;
 
       const priority = getCurrentUpdatePriority();
+      const isConnected = context.isConnected();
+      const transitionScope =
+        priority === "transition" && isConnected
+          ? getCurrentTransitionScope()
+          : undefined;
+
+      transitionScope?.trackUpdate();
 
       slot.pendingUpdates.push({
         priority,
+        transitionScope,
         apply,
         hasEagerValue,
         eagerBase,
         eagerValue,
       });
 
-      if (context.isConnected()) {
+      if (isConnected) {
         context.requestUpdate(priority);
       }
     };

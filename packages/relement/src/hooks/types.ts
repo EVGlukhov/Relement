@@ -1,4 +1,5 @@
 import type { UpdatePriority } from "../core/scheduler.js";
+import type { TransitionScope } from "../core/update-priority.js";
 
 export type StateUpdate<T> = T | ((previousValue: T) => T);
 export type StateSetter<T> = (nextValue: StateUpdate<T>) => void;
@@ -8,6 +9,7 @@ export type Effect = () => void | EffectCleanup;
 
 export type PendingStateUpdates = {
   priority: UpdatePriority;
+  transitionScope?: TransitionScope;
   apply: (previousValue: unknown) => unknown;
   hasEagerValue: boolean;
   eagerBase: unknown;
