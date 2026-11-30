@@ -15,13 +15,19 @@ components, and hooks.
 - [Function components](https://evglukhov.github.io/Relement/#components)
 - [Props and children](https://evglukhov.github.io/Relement/#props-children)
 - [Rendering and fragments](https://evglukhov.github.io/Relement/#rendering)
+- [Create elements without JSX](https://evglukhov.github.io/Relement/#create-element)
 - [State, effects, and refs](https://evglukhov.github.io/Relement/#state)
+- [Non-urgent updates](https://evglukhov.github.io/Relement/#transitions)
+- [Async resources with Suspense](https://evglukhov.github.io/Relement/#suspense)
+- [Error boundaries](https://evglukhov.github.io/Relement/#error-boundaries)
+- [Portals](https://evglukhov.github.io/Relement/#portals)
 - [Effects](https://evglukhov.github.io/Relement/#effects)
 - [Memoized calculations](https://evglukhov.github.io/Relement/#memoization)
 - [Native-first forms](https://evglukhov.github.io/Relement/#native-first-forms)
 - [Keys and reconciliation](https://evglukhov.github.io/Relement/#keys)
 - [Custom Elements and Shadow DOM](https://evglukhov.github.io/Relement/#custom-elements)
 - [CSS Modules](https://evglukhov.github.io/Relement/#css-modules)
+- [Global styles](https://evglukhov.github.io/Relement/#global-styles)
 - [Public API](https://evglukhov.github.io/Relement/#api)
 
 ## TypeScript and JSX
@@ -47,8 +53,8 @@ function Greeting({ name }: GreetingProps) {
 }
 ```
 
-The JSX runtime is imported automatically; components do not need to import
-`h`.
+The JSX runtime is imported automatically; components do not need a runtime
+factory import.
 
 ## Effects
 
@@ -185,7 +191,21 @@ npm run preview
 - `packages/cli` contains the project generator and build tooling.
 - `packages/docs` contains the documentation site.
 
+## Support policy for 1.0
+
+- The browser runtime targets the latest stable Chromium, Firefox, and WebKit
+  engines. Playwright CI verifies all three.
+- Node.js 22 or later is required for the CLI and build tooling. The browser
+  runtime does not require Node.js.
+- TypeScript 7.x is supported for TypeScript and JSX projects.
+- Relement 1.0 focuses on native Custom Elements, Shadow DOM, function
+  components, hooks, forms, and transitions. Context, reducers, routing,
+  server-side rendering, component memoization, and automatic DOM refs are
+  outside the 1.0 scope.
+
 ## Contributing
+
+See [the release process](docs/RELEASING.md) for versioning and npm publishing.
 
 ```sh
 git clone https://github.com/EVGlukhov/Relement.git

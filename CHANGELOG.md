@@ -1,0 +1,16 @@
+# Changelog
+
+## [1.0.0] - Unreleased
+
+### Added
+
+- Stable support policy for the latest Chromium, Firefox, and WebKit engines.
+- Typed `createElement` API for creating VNodes without JSX.
+- Cross-browser Playwright tests and packed-package consumer checks in CI.
+
+### Included
+
+- TypeScript automatic JSX runtime, function components, hooks, and transitions.
+- Native Custom Elements, Shadow DOM, CSS Modules, and native-first forms.
+- Suspense, error boundaries, and portals.
+- Node.js 22 or later for the CLI and build tooling; TypeScript 7.x for TS/JSX projects.

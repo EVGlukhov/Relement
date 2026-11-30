@@ -40,7 +40,7 @@ npm run dev`,
     group: "Start",
     title: "Configure TypeScript for TSX",
     lead:
-      "Relement uses TypeScript's automatic JSX runtime. Configure the runtime once and use JSX without importing h in each TSX module.",
+      "Relement uses TypeScript's automatic JSX runtime. Configure the runtime once and use JSX without importing a factory in each TSX module.",
     example: String.raw`{
   "compilerOptions": {
     "jsx": "react-jsx",
@@ -78,7 +78,7 @@ function App() {
     group: "Build interfaces",
     title: "Props and children",
     lead:
-      "Declare props with a TypeScript type or interface. JSX and direct h() calls check required props and value types.",
+      "Declare props with a TypeScript type or interface. JSX and createElement() calls check required props and value types.",
     example: String.raw`import type { VNodeChild } from "@jgluhov/relement";
 
 type PanelProps = {
@@ -128,6 +128,28 @@ createRoot(host).render(<Labels />);`,
     ],
   },
   {
+    id: "create-element",
+    group: "Build interfaces",
+    title: "Create elements without JSX",
+    lead:
+      "createElement(type, props, ...children) constructs a typed VNode directly. Use it when building a tree programmatically or writing without JSX.",
+    example: String.raw`import { createElement } from "@jgluhov/relement";
+
+type BadgeProps = {
+  label: string;
+};
+
+function Badge({ label }: BadgeProps) {
+  return createElement("span", { className: "badge" }, label);
+}
+
+const readyBadge = createElement(Badge, { label: "Ready" });`,
+    notes: [
+      "Props for function components are type-checked, including required properties.",
+      "For ordinary TSX, prefer JSX. The automatic JSX runtime does not call createElement.",
+    ],
+  },
+  {
     id: "state",
     group: "Build interfaces",
     title: "State with useState",
@@ -146,6 +168,145 @@ function Counter() {
 }`,
     notes: [
       "Calling the setter with a value equal to the current value according to Object.is does not request another render.",
+    ],
+  },
+  {
+    id: "transitions",
+    group: "Build interfaces",
+    title: "Non-urgent updates",
+    lead:
+      "Use transitions for updates that may render in the background while keeping urgent interactions, such as typing, responsive.",
+    example: String.raw`import { useState, useTransition } from "@jgluhov/relement";
+
+function Search({ items }: { items: readonly string[] }) {
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("");
+  const [isPending, startTransition] = useTransition();
+  const results = items.filter((item) =>
+    item.toLowerCase().includes(filter.toLowerCase()),
+  );
+
+  return (
+    <>
+      <input
+        value={query}
+        onInput={(event: Event) => {
+          const nextQuery = (event.currentTarget as HTMLInputElement).value;
+          setQuery(nextQuery);
+          startTransition(() => setFilter(nextQuery));
+        }}
+      />
+      {isPending && <p>Updating results...</p>}
+      <ul>{results.map((item) => <li key={item}>{item}</li>)}</ul>
+    </>
+  );
+}`,
+    notes: [
+      "useTransition() returns [isPending, startTransition]. The pending flag stays true until all updates in the transition commit.",
+      "startTransition(callback) is also exported from the package root when a pending flag is not needed.",
+      "The callback runs synchronously. Updates scheduled after an await are not part of that transition; wrap those updates in another transition.",
+    ],
+  },
+  {
+    id: "suspense",
+    group: "Build interfaces",
+    title: "Async resources with Suspense",
+    lead:
+      "Read a stable PromiseLike with use(resource). Suspense shows its fallback while the promise is pending and retries the component after it settles.",
+    example: String.raw`import { Suspense, use } from "@jgluhov/relement";
+
+type Profile = {
+  name: string;
+};
+
+const profilePromise: Promise<Profile> = fetch("/api/profile").then(
+  async (response) => {
+    if (!response.ok) {
+      throw new Error("Could not load the profile.");
+    }
+
+    return (await response.json()) as Profile;
+  },
+);
+
+function ProfileName() {
+  const profile = use(profilePromise);
+  return <h2>{profile.name}</h2>;
+}
+
+function ProfilePanel() {
+  return (
+    <Suspense fallback={<p>Loading profile...</p>}>
+      <ProfileName />
+    </Suspense>
+  );
+}`,
+    notes: [
+      "Create or retain the promise outside the rendering component. Reusing the same promise lets Relement keep its pending or fulfilled result.",
+      "A rejected promise is thrown during the retry. Put an ErrorBoundary above Suspense to show an error fallback.",
+    ],
+  },
+  {
+    id: "error-boundaries",
+    group: "Build interfaces",
+    title: "Recover from rendering errors",
+    lead:
+      "Wrap a subtree in ErrorBoundary to render a fallback when a descendant throws while rendering.",
+    example: String.raw`import { ErrorBoundary } from "@jgluhov/relement";
+
+function AccountPanel() {
+  throw new Error("Account data is unavailable.");
+}
+
+function AccountPage() {
+  return (
+    <ErrorBoundary
+      fallback={(error) => (
+        <p role="alert">
+          {error instanceof Error ? error.message : "Something went wrong."}
+        </p>
+      )}
+    >
+      <AccountPanel />
+    </ErrorBoundary>
+  );
+}`,
+    notes: [
+      "The fallback receives the thrown value as unknown; narrow it before reading error-specific properties.",
+      "ErrorBoundary handles descendant rendering errors. Handle errors from event handlers and other asynchronous work in those paths.",
+    ],
+  },
+  {
+    id: "portals",
+    group: "Build interfaces",
+    title: "Render with a portal",
+    lead:
+      "Portal renders children into a separate HTMLElement or ShadowRoot while preserving the component tree that created them.",
+    example: String.raw`import {
+  createRoot,
+  Portal,
+  type PortalTarget,
+} from "@jgluhov/relement";
+
+function Dialog({ target }: { target: PortalTarget }) {
+  return (
+    <Portal target={target}>
+      <section role="dialog" aria-modal="true">
+        <h2>Settings</h2>
+        <p>Dialog content</p>
+      </section>
+    </Portal>
+  );
+}
+
+const host = document.querySelector<HTMLElement>("#app");
+const overlay = document.querySelector<HTMLElement>("#overlay");
+if (host && overlay) {
+  createRoot(host).render(<Dialog target={overlay} />);
+}`,
+    notes: [
+      "The target must be an HTMLElement or ShadowRoot that is already available.",
+      "Portal content is removed from the target when the component unmounts or changes its target.",
     ],
   },
   {
@@ -357,6 +518,23 @@ function Counter() {
     ],
   },
   {
+    id: "global-styles",
+    group: "Browser platform",
+    title: "Register global styles",
+    lead:
+      "Register CSS that should be available in the document and in component Shadow Roots.",
+    example: String.raw`import { registerGlobalStyles } from "@jgluhov/relement";
+
+registerGlobalStyles(
+  "app/base.css",
+  "button { font-family: system-ui, sans-serif; }",
+);`,
+    notes: [
+      "Each registration needs a non-empty ID. Registering the same ID again replaces its CSS.",
+      "Use CSS Modules for styles scoped to a component; use global styles for shared rules.",
+    ],
+  },
+  {
     id: "custom-elements",
     group: "Browser platform",
     title: "Native Custom Elements",
@@ -426,7 +604,7 @@ npm run preview`,
     notes: [
       "createRoot(host) — mount and render a child.",
       "defineElement(name, render, attributes?) — register a native Custom Element.",
-      "h(type, props, ...children) — create a typed JSX-compatible VNode.",
+      "createElement(type, props, ...children) — create a typed JSX-compatible VNode.",
       "Fragment — group children without a DOM wrapper.",
       "registerGlobalStyles(id, cssText) — register styles for the document and component Shadow Roots.",
       "Suspense({ fallback, children }) — render a fallback while a child suspends.",
@@ -450,11 +628,13 @@ npm run preview`,
   {
     id: "scope",
     group: "Reference",
-    title: "Current project scope",
+    title: "1.0 support policy",
     lead:
-      "Relement is an early-stage framework, not a React compatibility layer. These guides describe features implemented in this repository today.",
+      "Relement 1.0 targets modern browser engines and TypeScript 7.x projects. Its CLI and build tooling require Node.js 22 or later.",
     notes: [
-      "Context, reducers, component memoization, routing, server-side rendering, and automatic DOM refs are not currently implemented.",
+      "The browser runtime targets the latest stable Chromium, Firefox, and WebKit engines. Playwright CI verifies all three.",
+      "The browser runtime does not require Node.js.",
+      "Relement 1.0 focuses on native Custom Elements, Shadow DOM, function components, hooks, forms, and transitions. Context, reducers, routing, server-side rendering, component memoization, and automatic DOM refs are outside the 1.0 scope.",
     ],
   },
 ];

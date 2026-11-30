@@ -1,22 +1,22 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { h } from "../src/jsx/jsx.js";
+import { createElement } from "../src/jsx/jsx.js";
 
-test("type-checks props passed to function components with h", () => {
+test("type-checks props passed to function components with createElement", () => {
   function TypedLabel({ text }: { text: string }) {
     return <span>{text}</span>;
   }
 
-  h(TypedLabel, { text: "Hello" });
+  createElement(TypedLabel, { text: "Hello" });
 
   // @ts-expect-error text must be a string
-  h(TypedLabel, { text: 123 });
+  createElement(TypedLabel, { text: 123 });
 
   // @ts-expect-error text is required
-  h(TypedLabel, {});
+  createElement(TypedLabel, {});
 
   // @ts-expect-error required text cannot be omitted
-  h(TypedLabel, null);
+  createElement(TypedLabel, null);
 });
 
 test("type-checks function component props in JSX", () => {

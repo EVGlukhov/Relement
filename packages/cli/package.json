@@ -11,6 +11,9 @@
     "access": "public"
   },
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "main": "./scripts/cli/index.mjs",
   "bin": {
     "relement": "bin/relement.mjs"

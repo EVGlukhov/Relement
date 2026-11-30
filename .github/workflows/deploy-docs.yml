@@ -31,9 +31,6 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
-
       - name: Lint
         run: npm run lint
 
@@ -42,8 +39,9 @@ jobs:
 
       - name: Test
         run: npm test
-      - name: Run browser tests
-        run: npm run test:browser
+
+      - name: Test packed consumer package
+        run: npm run test:pack
 
       - name: Build documentation
         run: npm run build:docs
@@ -58,9 +56,35 @@ jobs:
         with:
           path: packages/docs/dist
 
+  browser-tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+
+      - name: Run browser tests
+        run: npm run test:browser --workspace @jgluhov/relement -- --project=${{ matrix.browser }}
+
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: build
+    needs: [build, browser-tests]
     runs-on: ubuntu-latest
 
     permissions:

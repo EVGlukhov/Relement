@@ -28,19 +28,19 @@ export function createVNode<P extends object>(
   return { type, key, props, children, renderComponent };
 }
 
-export function h<P extends object>(
+export function createElement<P extends object>(
   tagName: (props: P) => VNodeChild,
   props: ComponentPropsArgument<P>,
   ...children: VNodeChild[]
 ): VNode;
 
-export function h(
+export function createElement(
   tagName: string,
   props: VNodeProps | null,
   ...children: VNodeChild[]
 ): VNode;
 
-export function h<P extends object>(
+export function createElement<P extends object>(
   tagName: string | ((props: P) => VNodeChild),
   props: VNodeProps | null,
   ...children: VNodeChild[]

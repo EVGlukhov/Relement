@@ -14,7 +14,7 @@ export {
   useLayoutEffect,
   useTransition,
 } from "./hooks/index.js";
-export { h } from "./jsx/jsx.js";
+export { createElement } from "./jsx/jsx.js";
 export { createRoot, type Root } from "./core/root.js";
 export { Fragment, type VNodeChild } from "./core/vdom.js";
 export { registerGlobalStyles } from "./styles/global-styles.js";

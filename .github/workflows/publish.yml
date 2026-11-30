@@ -1,0 +1,132 @@
+name: Publish npm packages
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    outputs:
+      npm-tag: ${{ steps.release-version.outputs.npm-tag }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Test packed consumer package
+        run: npm run test:pack
+
+      - name: Validate release tag and package versions
+        id: release-version
+        run: |
+          node --input-type=module <<'NODE'
+          import { appendFileSync, readFileSync } from "node:fs";
+
+          const tag = process.env.GITHUB_REF_NAME;
+          const match = /^v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/.exec(tag);
+
+          if (!match) {
+            throw new Error(`Invalid release tag: ${tag}`);
+          }
+
+          const version = match[1];
+          for (const file of [
+            "packages/relement/package.json",
+            "packages/cli/package.json",
+          ]) {
+            const manifest = JSON.parse(readFileSync(file, "utf8"));
+            if (manifest.version !== version) {
+              throw new Error(
+                `${file} has version ${manifest.version}; expected ${version}`,
+              );
+            }
+          }
+
+          appendFileSync(
+            process.env.GITHUB_OUTPUT,
+            `npm-tag=${version.includes("-") ? "next" : "latest"}\n`,
+          );
+          NODE
+
+  browser-tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+
+      - name: Run browser tests
+        run: npm run test:browser --workspace @jgluhov/relement -- --project=${{ matrix.browser }}
+
+  publish:
+    needs: [verify, browser-tests]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      - name: Set up npm Trusted Publishing support
+        run: npm install --global npm@11.5.1
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Publish Relement
+        run: npm publish --workspace @jgluhov/relement --access public --provenance --tag "${{ needs.verify.outputs.npm-tag }}"
+
+      - name: Publish Relement CLI
+        run: npm publish --workspace @jgluhov/relement-cli --access public --provenance --tag "${{ needs.verify.outputs.npm-tag }}"

@@ -8,6 +8,7 @@ import {
   useTransition,
 } from "../src/index.js";
 import { HookRuntime } from "../src/hooks/runtime.js";
+import { createElement } from "../src/jsx/jsx.js";
 import {
   TransitionScope,
   getCurrentUpdatePriority,
@@ -29,7 +30,6 @@ const {
   useState,
   useEffect,
   useRef,
-  h,
 } = await import("../src/index.js");
 const { reconcileChildren } = await import("../src/core/renderer.js");
 
@@ -492,7 +492,7 @@ test("does not partially mutate DOM when reconciliation fails", () => {
     () =>
       reconcileChildren(
         parent,
-        ["new", h("input", { type: "file", value: "not-empty" })],
+        ["new", createElement("input", { type: "file", value: "not-empty" })],
         styleElement,
       ),
     /Cannot set a non-empty "value"/,
@@ -513,8 +513,8 @@ test("does not partially update existing element props when reconciliation fails
   assert.throws(
     () =>
       reconcileChildren(parent, [
-        h("span", { title: "after" }, "new"),
-        h("input", { type: "file", value: "not-empty" }),
+        createElement("span", { title: "after" }, "new"),
+        createElement("input", { type: "file", value: "not-empty" }),
       ]),
     /Cannot set a non-empty "value"/,
   );
@@ -531,7 +531,10 @@ test("does not commit earlier mutations if existing props are invalid", () => {
 
   assert.throws(
     () =>
-      reconcileChildren(parent, ["new", h("span", { style: { color: 123 } })]),
+      reconcileChildren(parent, [
+        "new",
+        createElement("span", { style: { color: 123 } }),
+      ]),
     /style value.*must be a string/i,
   );
 
@@ -545,13 +548,16 @@ test("does not partially commit when existing file input props are invalid", () 
   input.type = "file";
   parent.append(oldText, input);
 
-  reconcileChildren(parent, ["old", h("input", { type: "file", value: "" })]);
+  reconcileChildren(parent, [
+    "old",
+    createElement("input", { type: "file", value: "" }),
+  ]);
 
   assert.throws(
     () =>
       reconcileChildren(parent, [
         "new",
-        h("input", { type: "file", value: "not-empty" }),
+        createElement("input", { type: "file", value: "not-empty" }),
       ]),
     /Cannot set a non-empty "value"/,
   );
@@ -566,13 +572,16 @@ test("does not partially commit when existing select props are invalid", () => {
 
   parent.append(oldText, select);
 
-  reconcileChildren(parent, ["old", h("select", { multiple: false })]);
+  reconcileChildren(parent, [
+    "old",
+    createElement("select", { multiple: false }),
+  ]);
 
   assert.throws(
     () =>
       reconcileChildren(parent, [
         "new",
-        h("select", { multiple: false, value: ["first", "third"] }),
+        createElement("select", { multiple: false, value: ["first", "third"] }),
       ]),
     /scalar value/,
   );
@@ -587,8 +596,8 @@ test("does not attach a portal if reconciliation fails", () => {
   assert.throws(
     () =>
       reconcileChildren(parent, [
-        h(Portal, { target }, "portal content"),
-        h("input", { type: "file", value: "non-empty" }),
+        createElement(Portal, { target }, "portal content"),
+        createElement("input", { type: "file", value: "non-empty" }),
       ]),
     /Cannot set a non-empty "value"/,
   );
@@ -602,7 +611,7 @@ test("does not move an existing portal if reconciliation fails", () => {
   const secondTarget = document.createElement("div");
 
   reconcileChildren(parent, [
-    h(Portal, { target: firstTarget }, "portal content"),
+    createElement(Portal, { target: firstTarget }, "portal content"),
   ]);
 
   assert.equal(firstTarget.childElementCount, 1);
@@ -610,8 +619,8 @@ test("does not move an existing portal if reconciliation fails", () => {
   assert.throws(
     () =>
       reconcileChildren(parent, [
-        h(Portal, { target: secondTarget }, "portal content"),
-        h("input", { type: "file", value: "non-empty" }),
+        createElement(Portal, { target: secondTarget }, "portal content"),
+        createElement("input", { type: "file", value: "non-empty" }),
       ]),
     /Cannot set a non-empty "value"/,
   );
@@ -636,14 +645,14 @@ test("does not partially commit if an existing component host render fails", () 
 
   reconcileChildren(parent, [
     "old",
-    h(ThrowingComponent, { shouldThrow: false }),
+    createElement(ThrowingComponent, { shouldThrow: false }),
   ]);
 
   assert.throws(
     () =>
       reconcileChildren(parent, [
         "new",
-        h(ThrowingComponent, { shouldThrow: true }),
+        createElement(ThrowingComponent, { shouldThrow: true }),
       ]),
     /component render failed/,
   );
@@ -670,7 +679,7 @@ test("does not partially commit if a new component host render fails", () => {
     () =>
       reconcileChildren(parent, [
         "new",
-        h(ThrowingComponent, { shouldThrow: true }),
+        createElement(ThrowingComponent, { shouldThrow: true }),
       ]),
     /component render failed/,
   );
@@ -691,7 +700,9 @@ test("does not render a new component host twice when connected", () => {
     return label;
   };
 
-  reconcileChildren(parent, [h(CountedComponent, { label: "mounted" })]);
+  reconcileChildren(parent, [
+    createElement(CountedComponent, { label: "mounted" }),
+  ]);
 
   assert.equal(renders, 1);
   assert.equal(parent.childElementCount, 1);
@@ -708,7 +719,11 @@ test("does not partially commit when a DOM mutation fails", () => {
   };
 
   assert.throws(
-    () => reconcileChildren(parent, ["new", h("span", {}, "new child")]),
+    () =>
+      reconcileChildren(parent, [
+        "new",
+        createElement("span", {}, "new child"),
+      ]),
     /forced commit failure/,
   );
 
