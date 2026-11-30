@@ -1,6 +1,6 @@
 {
   "name": "@jgluhov/relement-cli",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "CLI and build tooling for Relement projects.",
   "license": "ISC",
   "author": {

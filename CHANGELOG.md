@@ -15,7 +15,14 @@
 - Suspense, error boundaries, and portals.
 - Node.js 22 or later for the CLI and build tooling; TypeScript 7.x for TS/JSX projects.
 
-## [0.1.1] - Unreleased
+## [0.1.2] - Unreleased
+
+### Added
+
+- Add static public assets, a favicon, and an `.env.example` to generated apps.
+- Copy files from `public/` into production builds.
+
+## [0.1.1] - 2026-12-01
 
 ### Fixed
 
