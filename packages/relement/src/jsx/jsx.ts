@@ -25,7 +25,14 @@ export function createVNode<P extends object>(
   const renderComponent =
     typeof type === "function" ? () => type(componentProps as P) : undefined;
 
-  return { type, key, props, children, renderComponent };
+  return {
+    type,
+    key,
+    props,
+    children,
+    renderComponent,
+    componentProps: typeof type === "function" ? componentProps : undefined,
+  };
 }
 
 export function createElement<P extends object>(

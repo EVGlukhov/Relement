@@ -352,6 +352,36 @@ function SearchResults({ items, query }: {
     ],
   },
   {
+    id: "memo-components",
+    group: "Build interfaces",
+    title: "Skipping component renders with memo",
+    lead: "memo(Component, arePropsEqual?) skips a parent-driven render when the component props are equal.",
+    example: String.raw`import { memo } from "@jgluhov/relement";
+
+type ProfileProps = {
+  name: string;
+  online: boolean;
+};
+
+const Profile = memo(({ name, online }: ProfileProps) => (
+  <p>{name}: {online ? "online" : "offline"}</p>
+));
+
+// Return true when the new props can reuse the previous render.
+const MemoizedProfile = memo(
+  Profile,
+  (previous, next) =>
+    previous.name === next.name &&
+    previous.online === next.online,
+);`,
+    notes: [
+      "By default, memo compares each own prop using Object.is.",
+      "The optional comparator returns true when the component render can be skipped.",
+      "memo skips parent-driven renders; updates from the component's own state still render.",
+      "Use memo when avoiding a render is useful. It is an optimization, not a requirement for correctness.",
+    ],
+  },
+  {
     id: "refs",
     group: "Build interfaces",
     title: "Mutable values with useRef",
@@ -601,11 +631,13 @@ export default defineConfig({
       "useEffect(effect, dependencies?) — run deferred effects and optional cleanup.",
       "useLayoutEffect(effect, dependencies?) — run synchronously after DOM updates and before paint.",
       "useMemo(factory, dependencies) — cache a pure calculation while its dependencies remain equal.",
+      "memo(Component, arePropsEqual?) — skip parent-driven renders when props are equal.",
       "useRef(initialValue) — keep a stable mutable value.",
       "useTransition() — return [isPending, startTransition] for non-urgent state updates.",
       "startTransition(callback) — mark state updates in the synchronous callback as non-urgent.",
       "useActionState(action, initialState, validator?) — manage form action state, pending status, validation errors, and live validation handlers.",
       "Root, VNodeChild, RefObject, StateSetter, StateUpdate, Effect, and EffectCleanup — public rendering and hook types.",
+      "MemoPropsComparator<Props> — type for the optional memo props comparator.",
       "SuspenseProps, ErrorBoundaryProps, PortalProps, and PortalTarget — types for built-in rendering components.",
       "FormAction, FormActionFn, FormValidator, FormValidationErrors, and FormValidationHandlers — types for native-first form actions and validation.",
       "useTransition pending state clears after all tracked updates commit. Updates scheduled after an await are not part of the synchronous transition callback.",

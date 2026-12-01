@@ -20,6 +20,7 @@ export interface VNode {
   type: VNodeType;
   key?: VNodeKey;
   props: Readonly<Record<string, unknown>>;
+  componentProps?: Readonly<Record<string, unknown>>;
   children: readonly VNodeChild[];
   renderComponent?: () => VNodeChild;
 }

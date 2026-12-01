@@ -34,3 +34,4 @@ export {
   type FormValidationErrors,
   type FormValidationHandlers,
 } from "./hooks/index.js";
+export { memo, type MemoPropsComparator } from "./core/memo.js";

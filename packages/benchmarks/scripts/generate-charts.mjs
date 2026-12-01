@@ -6,6 +6,7 @@ const packageRoot = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const report = JSON.parse(
   await readFile(join(packageRoot, "results/benchmark.json"), "utf8"),
 );
+const relementMemoComparison = report.relementMemoComparison;
 const outputDirectory = join(packageRoot, "article/assets");
 const colors = {
   react: "#087ea4",
@@ -17,7 +18,7 @@ const labels = {
   react: "React",
   vue: "Vue",
   angular: "Angular",
-  relement: "Relement",
+  relement: "Relement (memo)",
 };
 const actionLabels = {
   create: "Создание 1 000 строк",
@@ -106,6 +107,49 @@ frameworkOrder.forEach((framework, index) => {
   );
 });
 
+const comparisonMax = Math.max(
+  ...actionEntries.flatMap(([action]) => {
+    return [
+      relementMemoComparison.withoutMemo.actions[action].medianMs,
+      relementMemoComparison.withMemo.actions[action].medianMs,
+    ];
+  }),
+);
+const comparisonAxisMax = Math.max(5, Math.ceil(comparisonMax / 5) * 5);
+const comparisonHeight = 150 + actionEntries.length * 82;
+const comparisonLeft = 250;
+const comparisonWidth = chartWidth - comparisonLeft - right;
+const comparisonParts = [
+  `<text x="${comparisonLeft}" y="32" font-size="15" font-weight="600">Relement: одинаковый component-host без memo и с memo, мс</text>`,
+];
+
+for (let tick = 0; tick <= comparisonAxisMax; tick += 5) {
+  const x = comparisonLeft + (tick / comparisonAxisMax) * comparisonWidth;
+  comparisonParts.push(
+    `<line class="grid" x1="${x}" y1="62" x2="${x}" y2="${comparisonHeight - 36}"/>`,
+    `<text class="muted" x="${x}" y="54" text-anchor="middle" font-size="12">${tick}</text>`,
+  );
+}
+
+actionEntries.forEach(([action, label], index) => {
+  const baseY = 84 + index * 82;
+  const baselineValue =
+    relementMemoComparison.withoutMemo.actions[action].medianMs;
+  const memoValue = relementMemoComparison.withMemo.actions[action].medianMs;
+  const baselineWidth = (baselineValue / comparisonAxisMax) * comparisonWidth;
+  const memoWidth = (memoValue / comparisonAxisMax) * comparisonWidth;
+
+  comparisonParts.push(
+    `<text x="16" y="${baseY + 28}" font-size="13" font-weight="600">${escapeXml(label)}</text>`,
+    `<text class="muted" x="170" y="${baseY + 14}" font-size="11">Без memo</text>`,
+    `<rect x="${comparisonLeft}" y="${baseY + 4}" width="${baselineWidth}" height="12" rx="3" fill="#8c959f"/>`,
+    `<text class="muted" x="${comparisonLeft + baselineWidth + 6}" y="${baseY + 14}" font-size="11">${baselineValue.toFixed(2)}</text>`,
+    `<text class="muted" x="170" y="${baseY + 32}" font-size="11">С memo</text>`,
+    `<rect x="${comparisonLeft}" y="${baseY + 22}" width="${memoWidth}" height="12" rx="3" fill="${colors.relement}"/>`,
+    `<text class="muted" x="${comparisonLeft + memoWidth + 6}" y="${baseY + 32}" font-size="11">${memoValue.toFixed(2)}</text>`,
+  );
+});
+
 const bundleMax = Math.max(...report.results.map((item) => item.bundle.gzipBytes));
 const bundleAxisMax = Math.ceil(bundleMax / 10_000) * 10_000;
 const bundleHeight = 390;
@@ -186,6 +230,13 @@ await Promise.all([
     actionHeight,
     actionParts.join("\n"),
     "Задержка DOM-обновлений в четырёх фреймворках",
+  ),
+  saveChart(
+    "relement-memo-comparison.svg",
+    chartWidth,
+    comparisonHeight,
+    comparisonParts.join("\n"),
+    "Сравнение компонента ячейки Relement с memo и без него",
   ),
   saveChart(
     "production-bundle.svg",

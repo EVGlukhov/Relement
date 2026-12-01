@@ -22,6 +22,7 @@ import {
   withUpdatePriority,
 } from "./update-priority.js";
 import { definedElementPropReceivers } from "./defined-element-props.js";
+import { getMemoOptions, shallowEqualProps } from "./memo.js";
 
 const nodeKeys = new WeakMap<Node, VNodeKey>();
 const selectDefaultValues = new WeakMap<
@@ -617,7 +618,7 @@ function* reconcileChild(
           renderComponent,
           suspenseBoundary,
           errorBoundary,
-          vnode.props,
+          vnode.componentProps ?? vnode.props,
           plan,
         );
 
@@ -632,7 +633,7 @@ function* reconcileChild(
       renderComponent,
       suspenseBoundary,
       errorBoundary,
-      vnode.props,
+      vnode.componentProps ?? vnode.props,
       plan,
     );
 
@@ -1064,6 +1065,7 @@ function ensureComponentHost(component: FunctionComponent): string {
     #transitionPreparation: RenderPreparation<void> | undefined;
     #transitionErrorBoundary: ErrorBoundaryContext | undefined;
     #transitionContinuation = (): void => this.continueTransition();
+    #hasRendered = false;
 
     constructor() {
       super();
@@ -1113,6 +1115,19 @@ function ensureComponentHost(component: FunctionComponent): string {
       props?: Readonly<Record<string, unknown>>,
       plan?: RenderPlan,
     ): RenderPreparation<void> {
+      const nextProps = props ?? {};
+      const memoOptions = getMemoOptions(nextComponent);
+
+      const canSkipRender =
+        this.#component === nextComponent &&
+        this.#hasRendered &&
+        memoOptions !== undefined &&
+        this.#parentSuspenseBoundary === suspenseBoundary &&
+        this.#parentErrorBoundary === errorBoundary &&
+        (memoOptions.arePropsEqual
+          ? memoOptions.arePropsEqual(this.#props, nextProps)
+          : shallowEqualProps(this.#props, nextProps));
+
       this.#component = nextComponent;
       this.#renderComponent = renderComponent;
       this.#parentSuspenseBoundary = suspenseBoundary;
@@ -1125,7 +1140,9 @@ function ensureComponentHost(component: FunctionComponent): string {
         nextComponent === ErrorBoundary
           ? { capture: (error) => this.capture(error) }
           : errorBoundary;
-      this.#props = props ?? {};
+      this.#props = nextProps;
+
+      if (canSkipRender) return;
 
       if (plan) {
         if (!this.isConnected) {
@@ -1323,6 +1340,8 @@ function ensureComponentHost(component: FunctionComponent): string {
           );
 
           plan.afterMutations.push(() => {
+            this.#hasRendered = true;
+
             try {
               this.#hooks.commitStateUpdates();
               this.#hooks.commitEffects();
@@ -1339,6 +1358,7 @@ function ensureComponentHost(component: FunctionComponent): string {
             childErrorBoundary,
           );
 
+          this.#hasRendered = true;
           this.#hooks.commitStateUpdates();
           this.#hooks.commitEffects();
         }

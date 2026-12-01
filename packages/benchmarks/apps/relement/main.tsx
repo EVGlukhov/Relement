@@ -1,5 +1,10 @@
 /** @jsxImportSource @jgluhov/relement */
-import { defineElement, useEffect, useState } from "@jgluhov/relement";
+import {
+  defineElement,
+  memo,
+  useEffect,
+  useState,
+} from "@jgluhov/relement";
 import type {
   BenchmarkAction,
   BenchmarkRow,
@@ -16,6 +21,13 @@ const actions: readonly BenchmarkAction[] = [
   "append",
   "clear",
 ];
+
+const RowLabel = ({ row }: { row: BenchmarkRow }) => <span>{row.label}</span>;
+const MemoizedRowLabel = memo(RowLabel);
+const RowLabelComponent =
+  new URLSearchParams(window.location.search).get("memo") === "false"
+    ? RowLabel
+    : MemoizedRowLabel;
 
 function BenchmarkApp() {
   const [rows, setRows] = useState<BenchmarkRow[]>([]);
@@ -75,7 +87,10 @@ function BenchmarkApp() {
     <main className="benchmark-app" data-framework="Relement">
       <style>{styles}</style>
       <h1>Relement 0.1.3 benchmark</h1>
-      <p>Production build; keyed rows; Custom Element with Shadow DOM.</p>
+      <p>
+        Production build; keyed cell content; optional memo; Custom Element
+        with Shadow DOM.
+      </p>
       <div className="controls">
         {actions.map((action) => (
           <button key={action} onClick={() => runBenchmark(action)}>
@@ -105,7 +120,9 @@ function BenchmarkApp() {
                 data-label={row.label}
               >
                 <td>{row.id}</td>
-                <td>{row.label}</td>
+                <td>
+                  <RowLabelComponent row={row} />
+                </td>
                 <td>
                   <button onClick={() => setSelectedId(row.id)}>Select</button>
                 </td>

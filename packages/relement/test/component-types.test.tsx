@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "../src/jsx/jsx.js";
+import { memo } from "../src/index.js";
 
 test("type-checks props passed to function components with createElement", () => {
   function TypedLabel({ text }: { text: string }) {
@@ -23,6 +24,17 @@ test("type-checks function component props in JSX", () => {
   function TypedLabel({ text }: { text: string }) {
     return <span>{text}</span>;
   }
+
+  const MemoizedLabel = memo(TypedLabel);
+
+  const memoizedLabel = <MemoizedLabel text="Hello" />;
+  const keyedMemoizedLabel = <MemoizedLabel key="label" text="Hello" />;
+
+  // @ts-expect-error text must be a string
+  const invalidMemoizedLabel = <MemoizedLabel text={123} />;
+
+  // @ts-expect-error text is required
+  const missingMemoizedLabel = <MemoizedLabel />;
 
   function TypedPanel({ children }: { children: string }) {
     return <div>{children}</div>;
@@ -51,4 +63,8 @@ test("type-checks function component props in JSX", () => {
   assert.ok(missingText);
   assert.ok(invalidChildren);
   assert.ok(missingChildren);
+  assert.ok(memoizedLabel);
+  assert.ok(keyedMemoizedLabel);
+  assert.ok(invalidMemoizedLabel);
+  assert.ok(missingMemoizedLabel);
 });

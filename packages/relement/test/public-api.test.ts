@@ -20,6 +20,7 @@ const expectedRuntimeExports = [
   "useRef",
   "useState",
   "useTransition",
+  "memo",
 ];
 
 test("exports the supported runtime API from the package entry point", () => {

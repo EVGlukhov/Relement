@@ -13,8 +13,15 @@ Object.assign(globalThis, {
   customElements: dom.customElements,
 });
 
-const { createRoot, defineElement, registerGlobalStyles, Suspense, Portal } =
-  await import("../src/index.js");
+const {
+  createRoot,
+  defineElement,
+  registerGlobalStyles,
+  Suspense,
+  Portal,
+  memo,
+  useState,
+} = await import("../src/index.js");
 
 function queryAllDeep<T extends Element>(
   root: ParentNode,
@@ -506,6 +513,121 @@ test("passes object and function props to defined elements", () => {
     />,
   );
   assert.equal(receivedValues, undefined);
+
+  host.remove();
+});
+
+test("skips a memoized component render when props are shallow-equal", () => {
+  let renderCount = 0;
+
+  const MemoizedLabel = memo(({ value }: { value: number }) => {
+    renderCount += 1;
+    return <p>{value}</p>;
+  });
+
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+
+  const root = createRoot(host);
+
+  root.render(<MemoizedLabel value={1} />);
+  assert.equal(renderCount, 1);
+
+  root.render(<MemoizedLabel value={1} />);
+  assert.equal(renderCount, 1);
+  assert.equal(queryDeep(host, "p")?.textContent, "1");
+
+  root.render(<MemoizedLabel value={2} />);
+  assert.equal(renderCount, 2);
+  assert.equal(queryDeep(host, "p")?.textContent, "2");
+
+  host.remove();
+});
+
+test("uses a custom comparator for memoized component props", () => {
+  let renderCount = 0;
+
+  const MemoizedLabel = memo(
+    ({ label }: { label: string; metadata: { version: number } }) => {
+      renderCount += 1;
+      return <p>{label}</p>;
+    },
+    (previousProps, nextProps) => previousProps.label === nextProps.label,
+  );
+
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+
+  const root = createRoot(host);
+
+  root.render(<MemoizedLabel label="Hello" metadata={{ version: 1 }} />);
+  assert.equal(renderCount, 1);
+
+  root.render(<MemoizedLabel label="Hello" metadata={{ version: 2 }} />);
+  assert.equal(renderCount, 1);
+  assert.equal(queryDeep(host, "p")?.textContent, "Hello");
+
+  root.render(<MemoizedLabel label="Goodbye" metadata={{ version: 3 }} />);
+  assert.equal(renderCount, 2);
+  assert.equal(queryDeep(host, "p")?.textContent, "Goodbye");
+
+  host.remove();
+});
+
+test("rerenders a memoized component when children change", () => {
+  let renderCount = 0;
+
+  const MemoizedPanel = memo(({ children }: { children: string }) => {
+    renderCount += 1;
+    return <p>{children}</p>;
+  });
+
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+
+  const root = createRoot(host);
+
+  root.render(<MemoizedPanel>First</MemoizedPanel>);
+  assert.equal(renderCount, 1);
+  assert.equal(queryDeep(host, "p")?.textContent, "First");
+
+  root.render(<MemoizedPanel>Second</MemoizedPanel>);
+  assert.equal(renderCount, 2);
+  assert.equal(queryDeep(host, "p")?.textContent, "Second");
+
+  host.remove();
+});
+
+test("allows a memoized component to update its own state", async () => {
+  let renderCount = 0;
+
+  const MemoizedCounter = memo(({ id }: { id: string }) => {
+    const [count, setCount] = useState(0);
+    renderCount += 1;
+
+    return (
+      <button data-counter={id} onClick={() => setCount((value) => value + 1)}>
+        {count}
+      </button>
+    );
+  });
+
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+
+  const root = createRoot(host);
+
+  root.render(<MemoizedCounter id="counter" />);
+  assert.equal(renderCount, 1);
+
+  root.render(<MemoizedCounter id="counter" />);
+  assert.equal(renderCount, 1);
+
+  queryDeep<HTMLButtonElement>(host, "button")?.click();
+  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+  assert.equal(renderCount, 2);
+  assert.equal(queryDeep(host, "button")?.textContent, "1");
 
   host.remove();
 });

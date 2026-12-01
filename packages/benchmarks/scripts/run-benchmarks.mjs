@@ -126,8 +126,8 @@ function startStaticServer() {
   });
 }
 
-async function waitForApp(page, framework, baseUrl) {
-  await page.goto(`${baseUrl}/${framework}/`, { waitUntil: "load" });
+async function waitForApp(page, framework, baseUrl, search = "") {
+  await page.goto(`${baseUrl}/${framework}/${search}`, { waitUntil: "load" });
   await page.waitForFunction(
     () => window.benchmarkReady === true,
     null,
@@ -233,11 +233,17 @@ function assertActionResult(action, snapshot) {
   }
 }
 
-async function collectActionTimings(page, framework, baseUrl, iterations) {
+async function collectActionTimings(
+  page,
+  framework,
+  baseUrl,
+  iterations,
+  search = "",
+) {
   const values = Object.fromEntries(actions.map((action) => [action, []]));
 
   for (let iteration = 0; iteration < iterations; iteration += 1) {
-    await waitForApp(page, framework, baseUrl);
+    await waitForApp(page, framework, baseUrl, search);
 
     for (const action of actions) {
       await page.evaluate(async (count) => {
@@ -278,33 +284,43 @@ function summarize(values) {
   };
 }
 
-async function measureHeapDelta(browser, framework, baseUrl) {
+async function measureHeapDelta(browser, framework, baseUrl, search = "") {
   const samples = [];
 
   for (let iteration = 0; iteration < 7; iteration += 1) {
-    const page = await browser.newPage();
-    const cdp = await page.context().newCDPSession(page);
-
-    try {
-      await waitForApp(page, framework, baseUrl);
-      await cdp.send("HeapProfiler.enable");
-      const baseline = await readHeap(cdp);
-
-      await page.evaluate(async () => {
-        if (!window.resetBenchmark) {
-          throw new Error("Benchmark reset API was not initialized.");
-        }
-
-        await window.resetBenchmark(1000);
-      });
-      const populated = await readHeap(cdp);
-      samples.push(populated - baseline);
-    } finally {
-      await cdp.detach();
-      await page.close();
-    }
+    samples.push(
+      await measureHeapSample(browser, framework, baseUrl, search),
+    );
   }
 
+  return summarizeHeap(samples);
+}
+
+async function measureHeapSample(browser, framework, baseUrl, search = "") {
+  const page = await browser.newPage();
+  const cdp = await page.context().newCDPSession(page);
+
+  try {
+    await waitForApp(page, framework, baseUrl, search);
+    await cdp.send("HeapProfiler.enable");
+    const baseline = await readHeap(cdp);
+
+    await page.evaluate(async () => {
+      if (!window.resetBenchmark) {
+        throw new Error("Benchmark reset API was not initialized.");
+      }
+
+      await window.resetBenchmark(1000);
+    });
+    const populated = await readHeap(cdp);
+    return populated - baseline;
+  } finally {
+    await cdp.detach();
+    await page.close();
+  }
+}
+
+function summarizeHeap(samples) {
   const sorted = samples.toSorted((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
   const median =
@@ -316,6 +332,94 @@ async function measureHeapDelta(browser, framework, baseUrl) {
     medianBytes: Math.round(median),
     samplesBytes: samples.map(Math.round),
     source: "Chromium CDP HeapProfiler.collectGarbage + Runtime.getHeapUsage",
+  };
+}
+
+async function collectRelementMemoComparison(page, browser, baseUrl) {
+  const variants = {
+    withoutMemo: "?memo=false",
+    withMemo: "?memo=true",
+  };
+  const actionValues = Object.fromEntries(
+    Object.keys(variants).map((variant) => [
+      variant,
+      Object.fromEntries(actions.map((action) => [action, []])),
+    ]),
+  );
+  const heapValues = Object.fromEntries(
+    Object.keys(variants).map((variant) => [variant, []]),
+  );
+
+  for (
+    let iteration = 0;
+    iteration < warmupIterations + measuredIterations;
+    iteration += 1
+  ) {
+    const order =
+      iteration % 2 === 0
+        ? ["withoutMemo", "withMemo"]
+        : ["withMemo", "withoutMemo"];
+
+    for (const variant of order) {
+      await waitForApp(page, "relement", baseUrl, variants[variant]);
+
+      for (const action of actions) {
+        await page.evaluate(async (count) => {
+          if (!window.resetBenchmark) {
+            throw new Error("Benchmark reset API was not initialized.");
+          }
+
+          await window.resetBenchmark(count);
+        }, action === "create" ? 0 : 1000);
+
+        const duration = await runAction(page, action);
+        if (iteration >= warmupIterations) {
+          actionValues[variant][action].push(duration);
+        }
+      }
+    }
+  }
+
+  for (let iteration = 0; iteration < 7; iteration += 1) {
+    const order =
+      iteration % 2 === 0
+        ? ["withoutMemo", "withMemo"]
+        : ["withMemo", "withoutMemo"];
+
+    for (const variant of order) {
+      heapValues[variant].push(
+        await measureHeapSample(
+          browser,
+          "relement",
+          baseUrl,
+          variants[variant],
+        ),
+      );
+    }
+  }
+
+  return {
+    component: "row-label child component inside each table cell",
+    sameProductionBuild: true,
+    order: "alternating variants per iteration",
+    withoutMemo: {
+      actions: Object.fromEntries(
+        Object.entries(actionValues.withoutMemo).map(([action, values]) => [
+          action,
+          summarize(values),
+        ]),
+      ),
+      retainedHeapDelta: summarizeHeap(heapValues.withoutMemo),
+    },
+    withMemo: {
+      actions: Object.fromEntries(
+        Object.entries(actionValues.withMemo).map(([action, values]) => [
+          action,
+          summarize(values),
+        ]),
+      ),
+      retainedHeapDelta: summarizeHeap(heapValues.withMemo),
+    },
   };
 }
 
@@ -402,22 +506,36 @@ async function main() {
     browser = await chromium.launch({ headless: true });
     const page = await browser.newPage();
     const results = [];
+    let relementMemoComparison;
 
     for (const framework of frameworkNames) {
       console.log(`Measuring ${framework}...`);
-      const actionValues = await collectActionTimings(
-        page,
-        framework,
-        baseUrl,
-        warmupIterations + measuredIterations,
-      );
-      const heapDelta = await measureHeapDelta(browser, framework, baseUrl);
-      const actionsSummary = Object.fromEntries(
-        Object.entries(actionValues).map(([action, values]) => [
-          action,
-          summarize(values),
-        ]),
-      );
+      let actionsSummary;
+      let heapDelta;
+
+      if (framework === "relement") {
+        relementMemoComparison = await collectRelementMemoComparison(
+          page,
+          browser,
+          baseUrl,
+        );
+        actionsSummary = relementMemoComparison.withMemo.actions;
+        heapDelta = relementMemoComparison.withMemo.retainedHeapDelta;
+      } else {
+        const actionValues = await collectActionTimings(
+          page,
+          framework,
+          baseUrl,
+          warmupIterations + measuredIterations,
+        );
+        heapDelta = await measureHeapDelta(browser, framework, baseUrl);
+        actionsSummary = Object.fromEntries(
+          Object.entries(actionValues).map(([action, values]) => [
+            action,
+            summarize(values),
+          ]),
+        );
+      }
 
       results.push({
         framework,
@@ -426,6 +544,10 @@ async function main() {
         actions: actionsSummary,
         retainedHeapDelta: heapDelta,
       });
+    }
+
+    if (!relementMemoComparison) {
+      throw new Error("Relement memo comparison result is missing.");
     }
 
     const report = {
@@ -447,6 +569,7 @@ async function main() {
         totalMemoryBytes: totalmem(),
       },
       results,
+      relementMemoComparison,
     };
 
     await mkdir(resultsDirectory, { recursive: true });
