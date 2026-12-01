@@ -190,7 +190,9 @@ async function runAction(page, action) {
   const snapshot = await page.evaluate(() => {
     const host = document.querySelector("benchmark-relement");
     const root = host?.shadowRoot ?? document;
-    const rows = Array.from(root.querySelectorAll("[data-row-id]"));
+    const rows = Array.from(
+      root.querySelectorAll("tbody > tr[data-row-id]"),
+    );
     const rowIds = rows.map((row) =>
       Number(row.getAttribute("data-row-id")),
     );
@@ -399,7 +401,8 @@ async function collectRelementMemoComparison(page, browser, baseUrl) {
   }
 
   return {
-    component: "row-label child component inside each table cell",
+    component:
+      "keyed Row component returning a native tr directly under tbody",
     sameProductionBuild: true,
     order: "alternating variants per iteration",
     withoutMemo: {

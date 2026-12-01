@@ -3,6 +3,7 @@ import {
   defineElement,
   memo,
   useEffect,
+  useMemo,
   useState,
 } from "@jgluhov/relement";
 import type {
@@ -22,16 +23,38 @@ const actions: readonly BenchmarkAction[] = [
   "clear",
 ];
 
-const RowLabel = ({ row }: { row: BenchmarkRow }) => <span>{row.label}</span>;
-const MemoizedRowLabel = memo(RowLabel);
-const RowLabelComponent =
+type RowProps = {
+  row: BenchmarkRow;
+  selected: boolean;
+  onSelect: (id: number) => void;
+};
+
+function Row({ row, selected, onSelect }: RowProps) {
+  return (
+    <tr
+      className={selected ? "selected" : ""}
+      data-row-id={row.id}
+      data-label={row.label}
+    >
+      <td>{row.id}</td>
+      <td>{row.label}</td>
+      <td>
+        <button onClick={() => onSelect(row.id)}>Select</button>
+      </td>
+    </tr>
+  );
+}
+
+const MemoizedRow = memo(Row);
+const RowComponent =
   new URLSearchParams(window.location.search).get("memo") === "false"
-    ? RowLabel
-    : MemoizedRowLabel;
+    ? Row
+    : MemoizedRow;
 
 function BenchmarkApp() {
   const [rows, setRows] = useState<BenchmarkRow[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const selectRow = useMemo(() => (id: number) => setSelectedId(id), []);
 
   const resetBenchmark = async (count: number): Promise<void> => {
     setSelectedId(null);
@@ -88,8 +111,7 @@ function BenchmarkApp() {
       <style>{styles}</style>
       <h1>Relement 0.1.3 benchmark</h1>
       <p>
-        Production build; keyed cell content; optional memo; Custom Element
-        with Shadow DOM.
+        Production build; keyed native rows; optional row memoization.
       </p>
       <div className="controls">
         {actions.map((action) => (
@@ -113,20 +135,12 @@ function BenchmarkApp() {
             </tr>
           ) : (
             rows.map((row) => (
-              <tr
+              <RowComponent
                 key={row.id}
-                className={selectedId === row.id ? "selected" : ""}
-                data-row-id={row.id}
-                data-label={row.label}
-              >
-                <td>{row.id}</td>
-                <td>
-                  <RowLabelComponent row={row} />
-                </td>
-                <td>
-                  <button onClick={() => setSelectedId(row.id)}>Select</button>
-                </td>
-              </tr>
+                row={row}
+                selected={selectedId === row.id}
+                onSelect={selectRow}
+              />
             ))
           )}
         </tbody>

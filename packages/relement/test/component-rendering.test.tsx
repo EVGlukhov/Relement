@@ -93,10 +93,8 @@ test("renders fragments without adding a wrapper", () => {
   document.body.appendChild(host);
   createRoot(host).render(<FragmentApp />);
 
-  const appHost = host.querySelector("r-fragment-app");
-  assert.ok(appHost);
   assert.deepEqual(
-    Array.from(appHost.shadowRoot!.children, (element) => element.tagName),
+    Array.from(host.children, (element) => element.tagName),
     ["SPAN", "SPAN"],
   );
 });
@@ -121,7 +119,7 @@ test("applies className and object styles to HTML elements", () => {
   assert.equal(paragraph.style.backgroundColor, "lightblue");
 });
 
-test("renders function components inside an open shadow root", () => {
+test("renders function component output directly into its parent tree", () => {
   function ShadowApp() {
     return <p>Inside</p>;
   }
@@ -130,23 +128,52 @@ test("renders function components inside an open shadow root", () => {
   document.body.appendChild(host);
   createRoot(host).render(<ShadowApp />);
 
-  const appHost = host.querySelector("r-shadow-app");
-  assert.ok(appHost);
-  assert.ok(appHost.shadowRoot);
-  assert.equal(appHost.shadowRoot.querySelector("p")?.textContent, "Inside");
-  assert.equal(appHost.querySelector("p"), null);
+  const paragraph = host.querySelector("p");
+  assert.equal(paragraph?.textContent, "Inside");
+  assert.equal(paragraph?.parentElement, host);
+  assert.equal(host.querySelector("r-shadow-app"), null);
 });
 
-test("injects registered module styles into the component shadow root", () => {
-  function StyledDemo() {
-    return <div className={moduleStyles.box}>Styled</div>;
+test("keeps a function component row directly under tbody", () => {
+  function Row({ id }: { id: number }) {
+    return (
+      <tr data-row-id={id}>
+        <td>{id}</td>
+      </tr>
+    );
+  }
+
+  function Table() {
+    return (
+      <table>
+        <tbody>
+          <Row key={1} id={1} />
+        </tbody>
+      </table>
+    );
   }
 
   const host = document.createElement("div");
   document.body.appendChild(host);
-  createRoot(host).render(<StyledDemo />);
+  createRoot(host).render(<Table />);
 
-  const component = queryDeep<HTMLElement>(host, "r-styled-demo");
+  const row = host.querySelector("tbody > tr");
+  assert.equal(row?.getAttribute("data-row-id"), "1");
+  assert.equal(host.querySelector("tbody > r-row"), null);
+});
+
+test("injects registered module styles into a defined element shadow root", () => {
+  function StyledDemo() {
+    return <div className={moduleStyles.box}>Styled</div>;
+  }
+
+  defineElement("x-styled-demo", StyledDemo);
+
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  const component = document.createElement("x-styled-demo");
+  host.append(component);
+
   assert.ok(component?.shadowRoot);
 
   const injectedCSS = component.shadowRoot.querySelector(
@@ -160,19 +187,37 @@ test("injects registered module styles into the component shadow root", () => {
   );
 });
 
-test("injects registered global styles into the document and shadow root", () => {
+test("injects module styles for transparent components into the document", () => {
+  function StyledDemo() {
+    return <div className={moduleStyles.box}>Styled</div>;
+  }
+
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  createRoot(host).render(<StyledDemo />);
+
+  const element = host.querySelector(`.${moduleStyles.box}`);
+  const injectedCSS = document.head.querySelector(
+    "style[data-relement-styles]",
+  )?.textContent;
+
+  assert.equal(element?.parentElement, host);
+  assert.match(injectedCSS ?? "", /color:\s*red/);
+});
+
+test("injects registered global styles into the document and defined element shadow root", () => {
   function GlobalStylesDemo() {
     return <div className="global-style-test">Styled globally</div>;
   }
 
   const css = ".global-style-test { color: rebeccapurple; }";
   registerGlobalStyles("test/global.css", css);
+  defineElement("x-global-styles-demo", GlobalStylesDemo);
 
   const host = document.createElement("div");
   document.body.appendChild(host);
-  createRoot(host).render(<GlobalStylesDemo />);
-
-  const component = host.querySelector("r-global-styles-demo");
+  const component = document.createElement("x-global-styles-demo");
+  host.append(component);
   assert.ok(component?.shadowRoot);
 
   const shadowStyles = component.shadowRoot.querySelector(

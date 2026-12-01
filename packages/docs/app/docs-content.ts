@@ -12,11 +12,11 @@ export const topics: readonly DocTopic[] = [
     id: "overview",
     group: "Start",
     title: "Build interfaces close to the platform.",
-    lead: "Relement is a lightweight TypeScript UI framework built on function components, hooks, native Custom Elements, and Shadow DOM.",
+    lead: "Relement is a lightweight TypeScript UI framework with transparent function components, hooks, and native Custom Elements with Shadow DOM.",
     notes: [
       "Write function components in TSX with checked component props.",
       "Keep local state with useState, synchronize effects with useEffect, memoize pure calculations with useMemo, and store mutable values with useRef.",
-      "Use native Custom Elements and Shadow DOM as component boundaries.",
+      "Function components render directly into their parent DOM; use defineElement when you need a Custom Element and Shadow DOM boundary.",
     ],
   },
   {
@@ -65,8 +65,9 @@ function App() {
   return <Greeting name="Ada" />;
 }`,
     notes: [
-      "Each function component is hosted by a named Custom Element with its own open Shadow Root.",
+      "Function components do not create element hosts: their returned nodes render directly in the parent tree, including native table rows. Internal comment anchors preserve component ranges.",
       "State belongs to a component instance, so separate instances keep independent state.",
+      "Use defineElement() when a component needs a native Custom Element and an open Shadow Root.",
     ],
   },
   {
@@ -503,19 +504,19 @@ function SignupForm() {
     id: "shadow-dom",
     group: "Browser platform",
     title: "Shadow DOM boundaries",
-    lead: "Each function component renders inside an open Shadow Root on its generated Custom Element host. This isolates component styles and DOM queries.",
+    lead: "Function components render directly into their parent DOM. Use defineElement() to create a native Custom Element with an open Shadow Root when you need an explicit boundary.",
     example: String.raw`const app = document.querySelector("r-app");
 const heading = app?.shadowRoot?.querySelector("h1");`,
     notes: [
-      "The element passed to createRoot is the mount point. Nested function component hosts each own their Shadow Root.",
-      "Styles must be declared within the component boundary or passed through inherited CSS custom properties.",
+      "The element passed to createRoot is the mount point. Nested function components do not create hosts or Shadow Roots of their own.",
+      "CSS Modules used by transparent components are injected into the document style root; styles rendered inside defineElement() are injected into that element's Shadow Root.",
     ],
   },
   {
     id: "css-modules",
     group: "Browser platform",
     title: "CSS Modules",
-    lead: "Import a .module.css file and use its class map with className. The Relement CLI transforms CSS Modules, generates scoped class names, and registers the styles for component Shadow Roots.",
+    lead: "Import a .module.css file and use its class map with className. The Relement CLI transforms CSS Modules, generates scoped class names, and registers styles in the current DOM style scope.",
     example: String.raw`import styles from "./counter.module.css";
 
 function Counter() {
@@ -523,7 +524,7 @@ function Counter() {
 }`,
     notes: [
       "The CLI handles CSS Modules during both relement dev and relement build.",
-      "Component styles are injected into the Shadow Root when the component uses one of the module's classes.",
+      "Styles used by transparent function components are injected into the document; styles rendered inside defineElement() are injected into its Shadow Root.",
       "If you use another bundler, configure it to transform .module.css files and register their styles with Relement.",
     ],
   },
@@ -608,7 +609,7 @@ export default defineConfig({
 });`,
     notes: [
       "Use Vite's standard configuration options, including root, base, server, build, and preview.",
-      "The Relement plugin configures JSX, the RELEMENT_ environment prefix, and CSS Modules for Shadow DOM.",
+      "The Relement plugin configures JSX, the RELEMENT_ environment prefix, and CSS Modules for document and Shadow DOM style scopes.",
       "Vite's default development and preview ports are 5173 and 4173; Vite selects another port if one is occupied unless strictPort is enabled.",
     ],
   },
@@ -651,7 +652,7 @@ export default defineConfig({
     notes: [
       "The browser runtime targets the latest stable Chromium, Firefox, and WebKit engines. Playwright CI verifies all three.",
       "The browser runtime does not require Node.js.",
-      "Relement 1.0 focuses on native Custom Elements, Shadow DOM, function components, hooks, forms, and transitions. Context, reducers, routing, server-side rendering, component memoization, and automatic DOM refs are outside the 1.0 scope.",
+      "Relement 1.0 focuses on native Custom Elements, Shadow DOM, function components, hooks, forms, transitions, and memoization. Context, reducers, routing, server-side rendering, and automatic DOM refs are outside the 1.0 scope.",
     ],
   },
 ];

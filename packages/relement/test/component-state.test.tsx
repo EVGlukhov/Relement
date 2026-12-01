@@ -23,6 +23,25 @@ const mount = createMount(createRoot);
 const flushUpdates = (): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, 0));
 
+function RollbackCounter({ label }: { label: string }) {
+  const [count, setCount] = useState(0);
+
+  return (
+    <button onClick={() => setCount((value) => value + 1)}>
+      {label}: {count}
+    </button>
+  );
+}
+
+function RollbackApp({ label, invalid }: { label: string; invalid: boolean }) {
+  return (
+    <main>
+      <RollbackCounter label={label} />
+      {invalid && <input type="file" value="not allowed" />}
+    </main>
+  );
+}
+
 test("gives each function component its own state", async () => {
   function Counter() {
     const [count, setCount] = useState(0);
@@ -98,7 +117,23 @@ test("preserves child state when its parent rerenders", async () => {
     "Parent version: 1",
   );
   assert.equal(queryDeep<HTMLButtonElement>(host, "button")?.textContent, "1");
-  assert.ok(queryDeep(host, "r-counter"));
+  const button = queryDeep<HTMLButtonElement>(host, "button");
+  assert.equal(button?.parentElement?.tagName, "MAIN");
+  assert.equal(queryDeep(host, "r-counter"), undefined);
+});
+
+test("restores component props when a parent render aborts", async () => {
+  const { host, root } = mount(<RollbackApp label="old" invalid={false} />);
+
+  assert.throws(
+    () => root.render(<RollbackApp label="new" invalid={true} />),
+    /Cannot set a non-empty "value" on an <input type="file">/,
+  );
+
+  queryDeep<HTMLButtonElement>(host, "button")?.click();
+  await flushUpdates();
+
+  assert.equal(queryDeep<HTMLButtonElement>(host, "button")?.textContent, "old: 1");
 });
 
 test("preserves keyed component state when siblings reorder", async () => {

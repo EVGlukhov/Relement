@@ -629,7 +629,7 @@ test("does not move an existing portal if reconciliation fails", () => {
   assert.equal(secondTarget.childElementCount, 0);
 });
 
-test("does not partially commit if an existing component host render fails", () => {
+test("does not partially commit if an existing function component render fails", () => {
   const parent = document.createElement("div");
   const oldText = document.createTextNode("old");
   parent.append(oldText);
@@ -661,7 +661,7 @@ test("does not partially commit if an existing component host render fails", () 
   parent.remove();
 });
 
-test("does not partially commit if a new component host render fails", () => {
+test("does not partially commit if a new function component render fails", () => {
   const parent = document.createElement("div");
   const oldText = document.createTextNode("old");
   parent.append(oldText);
@@ -689,7 +689,7 @@ test("does not partially commit if a new component host render fails", () => {
   parent.remove();
 });
 
-test("does not render a new component host twice when connected", () => {
+test("renders a new function component once without creating a host element", () => {
   const parent = document.createElement("div");
   document.body.append(parent);
 
@@ -705,7 +705,8 @@ test("does not render a new component host twice when connected", () => {
   ]);
 
   assert.equal(renders, 1);
-  assert.equal(parent.childElementCount, 1);
+  assert.equal(parent.childElementCount, 0);
+  assert.equal(parent.textContent, "mounted");
   parent.remove();
 });
 

@@ -25,6 +25,9 @@ import { definedElementPropReceivers } from "./defined-element-props.js";
 import { getMemoOptions, shallowEqualProps } from "./memo.js";
 
 const nodeKeys = new WeakMap<Node, VNodeKey>();
+const componentInstances = new WeakMap<Comment, FunctionComponentInstance>();
+const styleScopesByRoot = new WeakMap<Node, StyleScope>();
+const styleScopesByElement = new WeakMap<HTMLStyleElement, StyleScope>();
 const selectDefaultValues = new WeakMap<
   HTMLSelectElement,
   ReadonlySet<string>
@@ -34,11 +37,176 @@ interface PortalState {
   target: PortalTarget;
   container: HTMLElement;
 }
+
+function getStyleScope(
+  parent: HTMLElement | ShadowRoot,
+  styleElement?: HTMLStyleElement,
+): StyleScope {
+  const treeRoot = parent.getRootNode();
+  const root =
+    isShadowRoot(parent)
+      ? parent
+      : isShadowRoot(treeRoot)
+        ? treeRoot
+        : (parent.ownerDocument.head ?? parent.ownerDocument.documentElement);
+
+  if (styleElement) {
+    const existing = styleScopesByElement.get(styleElement);
+    if (existing) return existing;
+
+    const scope: StyleScope = {
+      root,
+      element: styleElement,
+      styles: new Set(),
+    };
+    styleScopesByElement.set(styleElement, scope);
+    return scope;
+  }
+
+  const existing = styleScopesByRoot.get(root);
+  if (existing) return existing;
+
+  const element = document.createElement("style");
+  const scope: StyleScope = { root, element, styles: new Set() };
+  styleScopesByRoot.set(root, scope);
+  styleScopesByElement.set(element, scope);
+  return scope;
+}
+
+function getChildUnits(
+  parent: HTMLElement | ShadowRoot,
+  range?: ChildRange,
+): ChildUnit[] {
+  const units: ChildUnit[] = [];
+  let node = range ? range.start.nextSibling : parent.firstChild;
+
+  while (node && node !== range?.end) {
+    const component =
+      node.nodeType === Node.COMMENT_NODE
+        ? componentInstances.get(node as Comment)
+        : undefined;
+
+    if (component && component.parent === parent) {
+      const nodes: Node[] = [];
+      let current: Node | null = node;
+
+      while (current) {
+        nodes.push(current);
+        if (current === component.end) break;
+        current = current.nextSibling;
+      }
+
+      if (nodes.at(-1) !== component.end) {
+        throw new Error("Function component range is incomplete.");
+      }
+
+      units.push({
+        nodes,
+        key: nodeKeys.get(component.start),
+        component,
+      });
+      node = component.end.nextSibling;
+      continue;
+    }
+
+    units.push({ nodes: [node], key: nodeKeys.get(node) });
+    node = node.nextSibling;
+  }
+
+  return units;
+}
+
+function getUnitNodes(parent: HTMLElement | ShadowRoot, range?: ChildRange): Node[] {
+  return getChildUnits(parent, range).flatMap((unit) => unit.nodes);
+}
+
+function addStyleUpdates(
+  plan: RenderPlan,
+  scope: StyleScope,
+  children: readonly VNodeChild[],
+): void {
+  let styles = plan.styleUpdates.get(scope);
+
+  if (!styles) {
+    styles = new Set();
+    plan.styleUpdates.set(scope, styles);
+  }
+
+  for (const css of collectCSSModuleStyles(children)) {
+    styles.add(css);
+  }
+}
+
+function prepareStyleMutations(plan: RenderPlan): void {
+  for (const [scope, additions] of plan.styleUpdates) {
+    const previousStyles = new Set(scope.styles);
+    const nextStyles = new Set([...scope.styles, ...additions]);
+    const globalStyles = isShadowRoot(scope.root) ? getGlobalStyles() : [];
+
+    if (
+      nextStyles.size === 0 &&
+      globalStyles.length === 0 &&
+      !scope.element.parentNode &&
+      !scope.element.textContent
+    ) {
+      continue;
+    }
+
+    let previousParent: Node | null = null;
+    let previousNextSibling: Node | null = null;
+    let previousAttribute: string | null = null;
+    let previousText = "";
+
+    plan.mutations.push({
+      apply: () => {
+        previousParent = scope.element.parentNode;
+        previousNextSibling = scope.element.nextSibling;
+        previousAttribute = scope.element.getAttribute("data-relement-styles");
+        previousText = scope.element.textContent ?? "";
+        scope.styles = nextStyles;
+        scope.element.setAttribute("data-relement-styles", "");
+        scope.element.textContent = [
+          ...globalStyles,
+          ...scope.styles,
+        ].join("\n");
+
+        if (!scope.element.isConnected) {
+          scope.root.appendChild(scope.element);
+        }
+      },
+      rollback: () => {
+        scope.styles = previousStyles;
+
+        if (previousAttribute === null) {
+          scope.element.removeAttribute("data-relement-styles");
+        } else {
+          scope.element.setAttribute("data-relement-styles", previousAttribute);
+        }
+
+        scope.element.textContent = previousText;
+
+        if (previousParent && scope.element.parentNode !== previousParent) {
+          const reference =
+            previousNextSibling?.parentNode === previousParent
+              ? previousNextSibling
+              : null;
+          previousParent.insertBefore(scope.element, reference);
+        } else if (!previousParent) {
+          scope.element.remove();
+        }
+      },
+    });
+  }
+}
 interface SuspenseBoundary {
   suspend(promise: PromiseLike<unknown>): void;
 }
 
-interface FunctionComponentHost extends HTMLElement {
+interface FunctionComponentInstance {
+  readonly start: Comment;
+  readonly end: Comment;
+  readonly parent: HTMLElement | ShadowRoot;
+  readonly styleScope: StyleScope;
   matchesComponent(component: FunctionComponent): boolean;
   updateComponent(
     component: FunctionComponent,
@@ -47,7 +215,10 @@ interface FunctionComponentHost extends HTMLElement {
     errorBoundary?: ErrorBoundaryContext,
     props?: Readonly<Record<string, unknown>>,
     plan?: RenderPlan,
-  ): RenderPreparation<void>;
+    insertionReference?: Node | null,
+  ): RenderPreparation<readonly Node[]>;
+  disconnect(): void;
+  connect(): void;
 }
 
 interface ErrorBoundaryContext {
@@ -59,10 +230,28 @@ type PlannedMutation = {
   rollback: () => void;
 };
 
+type ChildUnit = {
+  nodes: readonly Node[];
+  key?: VNodeKey;
+  component?: FunctionComponentInstance;
+};
+
+type ChildRange = {
+  start: Comment;
+  end: Comment;
+};
+
+type StyleScope = {
+  root: HTMLElement | ShadowRoot;
+  element: HTMLStyleElement;
+  styles: Set<string>;
+};
+
 type RenderPlan = {
   mutations: PlannedMutation[];
   afterMutations: Array<() => void>;
   aborts: Array<() => void>;
+  styleUpdates: Map<StyleScope, Set<string>>;
 };
 
 type RenderPreparation<T = void> = Generator<void, T, void>;
@@ -75,14 +264,6 @@ const portalStates = new WeakMap<Comment, PortalState>();
 const portalContainers = new WeakSet<HTMLElement>();
 const formActionListeners = new WeakMap<HTMLFormElement, EventListener>();
 
-const componentHostTags = new Set<string>();
-
-function isFunctionComponentHost(
-  node: Node | undefined,
-): node is FunctionComponentHost {
-  return node instanceof HTMLElement && componentHostTags.has(node.localName);
-}
-
 function getChildKey(child: VNodeChild): VNodeKey | undefined {
   if (child instanceof Node || typeof child !== "object" || child === null) {
     return undefined;
@@ -91,24 +272,17 @@ function getChildKey(child: VNodeChild): VNodeKey | undefined {
   return (child as VNode).key;
 }
 
-function getComponentTag(component: FunctionComponent): string {
-  const hostId = getHotComponentId(component);
+function isShadowRoot(node: Node): node is ShadowRoot {
+  return node.nodeType === Node.DOCUMENT_FRAGMENT_NODE && "host" in node;
+}
 
-  if (hostId) {
-    const suffix = Array.from(new TextEncoder().encode(hostId), (byte) =>
-      byte.toString(16).padStart(2, "0"),
-    ).join("");
-
-    return `r-hot-${suffix}`;
-  }
-
-  const name = component.name
-    .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
-    .toLowerCase()
-    .replace(/[^a-z0-9._-]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-
-  return `r-${name || "anonymous"}`;
+function createRenderPlan(): RenderPlan {
+  return {
+    mutations: [],
+    afterMutations: [],
+    aborts: [],
+    styleUpdates: new Map(),
+  };
 }
 
 function runPreparationToCompletion<T>(preparation: RenderPreparation<T>): T {
@@ -122,6 +296,14 @@ function runPreparationToCompletion<T>(preparation: RenderPreparation<T>): T {
 }
 
 function disposePortals(node: Node): void {
+  if (node.nodeType === Node.COMMENT_NODE) {
+    const component = componentInstances.get(node as Comment);
+
+    if (component) {
+      component.disconnect();
+    }
+  }
+
   if (node.nodeType === Node.COMMENT_NODE) {
     const anchor = node as Comment;
     const state = portalStates.get(anchor);
@@ -466,7 +648,7 @@ function updateElementProps(
 }
 
 function* reconcilePortal(
-  current: ChildNode | undefined,
+  current: Node | undefined,
   vnode: VNode,
   plan: RenderPlan,
   suspenseBoundary?: SuspenseBoundary,
@@ -544,7 +726,7 @@ function* reconcilePortal(
     state.container,
     vnode.children,
     plan,
-    undefined,
+    getStyleScope(target),
     suspenseBoundary,
     errorBoundary,
   );
@@ -553,17 +735,21 @@ function* reconcilePortal(
 }
 
 function* reconcileChild(
-  current: ChildNode | undefined,
+  current: ChildUnit | undefined,
   child: VNodeChild,
+  parent: HTMLElement | ShadowRoot,
   plan: RenderPlan,
+  styleScope: StyleScope,
   suspenseBoundary?: SuspenseBoundary,
   errorBoundary?: ErrorBoundaryContext,
-): RenderPreparation<Node> {
+  range?: ChildRange,
+): RenderPreparation<ChildUnit> {
   if (typeof child === "string" || typeof child === "number") {
     const text = String(child);
+    const currentNode = current?.component ? undefined : current?.nodes[0];
 
-    if (current?.nodeType === Node.TEXT_NODE) {
-      const textNode = current;
+    if (currentNode?.nodeType === Node.TEXT_NODE) {
+      const textNode = currentNode;
       const previousText = textNode.textContent;
 
       plan.mutations.push({
@@ -575,14 +761,14 @@ function* reconcileChild(
         },
       });
 
-      return current;
+      return { nodes: [currentNode], key: current?.key };
     }
 
-    return document.createTextNode(text);
+    return { nodes: [document.createTextNode(text)] };
   }
 
   if (child instanceof Node) {
-    return child;
+    return { nodes: [child], key: current?.key };
   }
 
   const vnode = child as VNode;
@@ -592,13 +778,14 @@ function* reconcileChild(
   }
 
   if (vnode.type === Portal) {
-    return yield* reconcilePortal(
-      current,
+    const anchor = yield* reconcilePortal(
+      current?.component ? undefined : current?.nodes[0],
       vnode,
       plan,
       suspenseBoundary,
       errorBoundary,
     );
+    return { nodes: [anchor], key: current?.key };
   }
 
   if (typeof vnode.type !== "string") {
@@ -609,41 +796,33 @@ function* reconcileChild(
       throw new Error("Function component VNode has no render function.");
     }
 
-    const tag = ensureComponentHost(component);
-
-    if (isFunctionComponentHost(current)) {
-      if (current.matchesComponent(component)) {
-        yield* current.updateComponent(
-          component,
-          renderComponent,
-          suspenseBoundary,
-          errorBoundary,
-          vnode.componentProps ?? vnode.props,
-          plan,
-        );
-
-        return current;
-      }
-    }
-
-    const host = document.createElement(tag) as FunctionComponentHost;
-
-    yield* host.updateComponent(
+    const existing = current?.component;
+    const instance =
+      existing?.matchesComponent(component)
+        ? existing
+        : new VDOMComponentInstance(parent, styleScope, component);
+    const nodes = yield* instance.updateComponent(
       component,
       renderComponent,
       suspenseBoundary,
       errorBoundary,
       vnode.componentProps ?? vnode.props,
       plan,
+      range?.end ?? null,
     );
 
-    return host;
+    return {
+      nodes: [instance.start, ...nodes, instance.end],
+      key: current?.key,
+      component: instance,
+    };
   }
 
+  const currentNode = current?.component ? undefined : current?.nodes[0];
   const element =
-    current instanceof HTMLElement &&
-    current.localName === vnode.type.toLowerCase()
-      ? current
+    currentNode instanceof HTMLElement &&
+    currentNode.localName === vnode.type.toLowerCase()
+      ? currentNode
       : document.createElement(vnode.type);
 
   validateInlineStyles(vnode.props.style);
@@ -686,7 +865,7 @@ function* reconcileChild(
     }
   }
 
-  if (element === current) {
+  if (element === currentNode) {
     let previousProps: Readonly<Record<string, unknown>> = {};
 
     plan.mutations.push({
@@ -714,7 +893,7 @@ function* reconcileChild(
     element,
     children,
     plan,
-    undefined,
+    styleScope,
     suspenseBoundary,
     errorBoundary,
   );
@@ -771,10 +950,11 @@ function* reconcileChild(
     });
   }
 
-  return element;
+  return { nodes: [element], key: current?.key };
 }
 
 function commitRenderPlan(plan: RenderPlan): void {
+  prepareStyleMutations(plan);
   const attempted: PlannedMutation[] = [];
 
   try {
@@ -785,9 +965,9 @@ function commitRenderPlan(plan: RenderPlan): void {
   } catch (error) {
     const cleanupErrors: unknown[] = [];
 
-    for (const mutation of attempted.reverse()) {
+    for (let index = attempted.length - 1; index >= 0; index -= 1) {
       try {
-        mutation.rollback();
+        attempted[index]!.rollback();
       } catch (rollbackError) {
         cleanupErrors.push(rollbackError);
       }
@@ -824,7 +1004,8 @@ export function reconcileChildren(
   suspenseBoundary?: SuspenseBoundary,
   errorBoundary?: ErrorBoundaryContext,
 ): void {
-  const plan: RenderPlan = { mutations: [], afterMutations: [], aborts: [] };
+  const plan = createRenderPlan();
+  const styleScope = getStyleScope(parent, styleElement);
 
   try {
     runPreparationToCompletion(
@@ -832,7 +1013,7 @@ export function reconcileChildren(
         parent,
         children,
         plan,
-        styleElement,
+        styleScope,
         suspenseBoundary,
         errorBoundary,
       ),
@@ -852,53 +1033,18 @@ function* prepareChildren(
   parent: HTMLElement | ShadowRoot,
   children: readonly VNodeChild[],
   plan: RenderPlan,
-  styleElement?: HTMLStyleElement,
+  styleScope: StyleScope,
   suspenseBoundary?: SuspenseBoundary,
   errorBoundary?: ErrorBoundaryContext,
-): RenderPreparation {
+  range?: ChildRange,
+): RenderPreparation<readonly Node[]> {
   const nextChildren = flattenChildren(children);
+  addStyleUpdates(plan, styleScope, nextChildren);
 
-  if (styleElement) {
-    const styleText = [
-      ...getGlobalStyles(),
-      ...collectCSSModuleStyles(nextChildren),
-    ].join("\n");
-
-    let previousStyleAttribute: string | null = null;
-    let previousStyleText = "";
-
-    plan.mutations.push({
-      apply: () => {
-        previousStyleAttribute = styleElement.getAttribute(
-          "data-relement-styles",
-        );
-        previousStyleText = styleElement.textContent ?? "";
-
-        styleElement.setAttribute("data-relement-styles", "");
-        styleElement.textContent = styleText;
-      },
-      rollback: () => {
-        if (previousStyleAttribute === null) {
-          styleElement.removeAttribute("data-relement-styles");
-        } else {
-          styleElement.setAttribute(
-            "data-relement-styles",
-            previousStyleAttribute,
-          );
-        }
-
-        styleElement.textContent = previousStyleText;
-      },
-    });
-
-    if (styleText) {
-      nextChildren.push(styleElement);
-    }
-  }
-
-  const previous = Array.from(parent.childNodes);
-  const previousNodes = new Set<Node>(previous);
-  const usedNodes = new Set<Node>();
+  const previousUnits = getChildUnits(parent, range);
+  const previousNodes = previousUnits.flatMap((unit) => unit.nodes);
+  const previousNodeSet = new Set(previousNodes);
+  const usedUnits = new Set<ChildUnit>();
   const keys = new Set<VNodeKey>();
 
   for (const child of nextChildren) {
@@ -912,7 +1058,7 @@ function* prepareChildren(
     keys.add(key);
   }
 
-  const nextNodes: Node[] = [];
+  const nextUnits: ChildUnit[] = [];
 
   for (let index = 0; index < nextChildren.length; index += 1) {
     const child = nextChildren[index];
@@ -920,44 +1066,46 @@ function* prepareChildren(
 
     const current =
       key === undefined
-        ? previous[index] &&
-          !usedNodes.has(previous[index]) &&
-          !nodeKeys.has(previous[index])
-          ? previous[index]
+        ? previousUnits[index] &&
+          !usedUnits.has(previousUnits[index]) &&
+          previousUnits[index].key === undefined
+          ? previousUnits[index]
           : undefined
-        : previous.find(
-            (node) => !usedNodes.has(node) && nodeKeys.get(node) === key,
+        : previousUnits.find(
+            (unit) => !usedUnits.has(unit) && unit.key === key,
           );
+
+    if (current) usedUnits.add(current);
 
     const next = yield* reconcileChild(
       current,
       child,
+      parent,
       plan,
+      styleScope,
       suspenseBoundary,
       errorBoundary,
+      range,
     );
 
-    if (previousNodes.has(next)) {
-      usedNodes.add(next);
-    }
+    nextUnits.push(next);
 
-    nextNodes.push(next);
-
-    const previousKey = nodeKeys.get(next);
+    const keyNode = next.nodes[0];
+    const previousKey = nodeKeys.get(keyNode);
 
     plan.mutations.push({
       apply: () => {
         if (key === undefined) {
-          nodeKeys.delete(next);
+          nodeKeys.delete(keyNode);
         } else {
-          nodeKeys.set(next, key);
+          nodeKeys.set(keyNode, key);
         }
       },
       rollback: () => {
         if (previousKey === undefined) {
-          nodeKeys.delete(next);
+          nodeKeys.delete(keyNode);
         } else {
-          nodeKeys.set(next, previousKey);
+          nodeKeys.set(keyNode, previousKey);
         }
       },
     });
@@ -965,6 +1113,8 @@ function* prepareChildren(
     yield;
   }
 
+  const nextNodes = nextUnits.flatMap((unit) => unit.nodes);
+  const usedNodes = new Set(nextNodes.filter((node) => previousNodeSet.has(node)));
   const originalLocations = new Map<
     Node,
     { parent: Node | null; nextSibling: Node | null }
@@ -977,21 +1127,29 @@ function* prepareChildren(
     });
   }
 
-  const removeNodes = previous.filter(
+  const removeNodes = previousNodes.filter(
     (node) =>
       !usedNodes.has(node) &&
       !(node instanceof HTMLElement && portalContainers.has(node)),
   );
+  const removedComponents = previousUnits
+    .filter((unit) => unit.component)
+    .filter(
+      (unit) =>
+        !nextUnits.some((nextUnit) => nextUnit.component === unit.component),
+    )
+    .map((unit) => unit.component!);
 
   plan.mutations.push({
     apply: () => {
-      for (let index = 0; index < nextNodes.length; index += 1) {
-        const next = nextNodes[index];
-        const position = parent.childNodes.item(index);
+      let reference: Node | null = range?.end ?? null;
 
-        if (next !== position) {
-          parent.insertBefore(next, position);
+      for (let index = nextNodes.length - 1; index >= 0; index -= 1) {
+        const next = nextNodes[index]!;
+        if (next.parentNode !== parent || next.nextSibling !== reference) {
+          parent.insertBefore(next, reference);
         }
+        reference = next;
       }
 
       for (const node of removeNodes) {
@@ -1001,17 +1159,28 @@ function* prepareChildren(
       }
     },
     rollback: () => {
-      for (const node of Array.from(parent.childNodes)) {
-        if (!previousNodes.has(node)) {
-          parent.removeChild(node);
+      let current: Node | null = range
+        ? range.start.nextSibling
+        : parent.firstChild;
+
+      while (current && current !== range?.end) {
+        const next = current.nextSibling;
+        if (!previousNodeSet.has(current)) {
+          parent.removeChild(current);
+        }
+        current = next;
+      }
+
+      for (const node of previousNodes) {
+        if (range) {
+          range.end.before(node);
+        } else {
+          parent.appendChild(node);
         }
       }
 
-      for (const node of previous) {
-        parent.appendChild(node);
-      }
-
-      for (const node of [...nextNodes].reverse()) {
+      for (let index = nextNodes.length - 1; index >= 0; index -= 1) {
+        const node = nextNodes[index]!;
         const original = originalLocations.get(node);
 
         if (original?.parent && original.parent !== parent) {
@@ -1027,358 +1196,374 @@ function* prepareChildren(
   });
 
   plan.afterMutations.push(() => {
+    for (const component of removedComponents) {
+      component.disconnect();
+    }
+
     for (const node of removeNodes) {
       disposePortals(node);
     }
   });
+
+  return nextNodes;
 }
 
-function ensureComponentHost(component: FunctionComponent): string {
-  const tag = getComponentTag(component);
+class VDOMComponentInstance implements FunctionComponentInstance {
+  readonly start = document.createComment("relement-component-start");
+  readonly end = document.createComment("relement-component-end");
+  readonly parent: HTMLElement | ShadowRoot;
+  readonly styleScope: StyleScope;
+  #component: FunctionComponent;
+  #renderComponent: (() => VNodeChild) | undefined;
+  #hooks: HookRuntime;
+  #unsubscribeHotUpdate: (() => void) | undefined;
+  #parentSuspenseBoundary: SuspenseBoundary | undefined;
+  #suspenseBoundary: SuspenseBoundary | undefined;
+  #parentErrorBoundary: ErrorBoundaryContext | undefined;
+  #errorBoundary: ErrorBoundaryContext | undefined;
+  #pendingPromises = new Set<PromiseLike<unknown>>();
+  #showFallback = false;
+  #capturedError: unknown;
+  #hasCapturedError = false;
+  #props: Readonly<Record<string, unknown>> = {};
+  #transitionPlan: RenderPlan | undefined;
+  #transitionPreparation: RenderPreparation<readonly Node[]> | undefined;
+  #transitionErrorBoundary: ErrorBoundaryContext | undefined;
+  #transitionContinuation = (): void => this.continueTransition();
+  #hasRendered = false;
+  #mounted = false;
+  #disposed = false;
 
-  if (customElements.get(tag)) {
-    if (!componentHostTags.has(tag)) {
-      throw new Error(`Custom element "${tag}" is already registered`);
-    }
-
-    return tag;
+  constructor(
+    parent: HTMLElement | ShadowRoot,
+    styleScope: StyleScope,
+    component: FunctionComponent,
+  ) {
+    this.parent = parent;
+    this.styleScope = styleScope;
+    this.#component = component;
+    componentInstances.set(this.start, this);
+    this.#hooks = new HookRuntime(
+      () => this.update(),
+      () => this.start.isConnected,
+    );
   }
 
-  class RelementFunctionComponent extends HTMLElement {
-    #component: FunctionComponent | undefined;
-    #renderComponent: (() => VNodeChild) | undefined;
-    #shadowRoot: ShadowRoot;
-    #hooks: HookRuntime;
-    #styleElement = document.createElement("style");
-    #unsubscribeHotUpdate: (() => void) | undefined;
-    #parentSuspenseBoundary: SuspenseBoundary | undefined;
-    #suspenseBoundary: SuspenseBoundary | undefined;
-    #parentErrorBoundary: ErrorBoundaryContext | undefined;
-    #errorBoundary: ErrorBoundaryContext | undefined;
-    #pendingPromises = new Set<PromiseLike<unknown>>();
-    #showFallback = false;
-    #capturedError: unknown;
-    #hasCapturedError = false;
-    #props: Readonly<Record<string, unknown>> = {};
-    #skipNextConnectedUpdate = false;
-    #transitionPlan: RenderPlan | undefined;
-    #transitionPreparation: RenderPreparation<void> | undefined;
-    #transitionErrorBoundary: ErrorBoundaryContext | undefined;
-    #transitionContinuation = (): void => this.continueTransition();
-    #hasRendered = false;
+  matchesComponent(candidate: FunctionComponent): boolean {
+    if (this.#component === candidate) return true;
+    const currentHotId = getHotComponentId(this.#component);
+    return currentHotId !== undefined && currentHotId === getHotComponentId(candidate);
+  }
 
-    constructor() {
-      super();
-      this.#shadowRoot = this.attachShadow({ mode: "open" });
-      this.#hooks = new HookRuntime(
-        () => this.update(),
-        () => this.isConnected,
+  *updateComponent(
+    nextComponent: FunctionComponent,
+    renderComponent: () => VNodeChild,
+    suspenseBoundary: SuspenseBoundary | undefined,
+    errorBoundary: ErrorBoundaryContext | undefined,
+    props: Readonly<Record<string, unknown>> | undefined,
+    plan: RenderPlan,
+    insertionReference: Node | null,
+  ): RenderPreparation<readonly Node[]> {
+    const nextProps = props ?? {};
+    const memoOptions = getMemoOptions(nextComponent);
+    const canSkipRender =
+      this.#component === nextComponent &&
+      this.#hasRendered &&
+      memoOptions !== undefined &&
+      this.#parentSuspenseBoundary === suspenseBoundary &&
+      this.#parentErrorBoundary === errorBoundary &&
+      (memoOptions.arePropsEqual
+        ? memoOptions.arePropsEqual(this.#props, nextProps)
+        : shallowEqualProps(this.#props, nextProps));
+
+    const previousState = {
+      component: this.#component,
+      renderComponent: this.#renderComponent,
+      parentSuspenseBoundary: this.#parentSuspenseBoundary,
+      suspenseBoundary: this.#suspenseBoundary,
+      parentErrorBoundary: this.#parentErrorBoundary,
+      errorBoundary: this.#errorBoundary,
+      props: this.#props,
+    };
+    plan.aborts.push(() => {
+      this.#component = previousState.component;
+      this.#renderComponent = previousState.renderComponent;
+      this.#parentSuspenseBoundary = previousState.parentSuspenseBoundary;
+      this.#suspenseBoundary = previousState.suspenseBoundary;
+      this.#parentErrorBoundary = previousState.parentErrorBoundary;
+      this.#errorBoundary = previousState.errorBoundary;
+      this.#props = previousState.props;
+    });
+
+    this.#component = nextComponent;
+    this.#renderComponent = renderComponent;
+    this.#parentSuspenseBoundary = suspenseBoundary;
+    this.#suspenseBoundary =
+      nextComponent === Suspense
+        ? { suspend: (promise) => this.suspend(promise) }
+        : suspenseBoundary;
+    this.#parentErrorBoundary = errorBoundary;
+    this.#errorBoundary =
+      nextComponent === ErrorBoundary
+        ? { capture: (error) => this.capture(error) }
+        : errorBoundary;
+    this.#props = nextProps;
+
+    if (!this.#mounted) {
+      plan.mutations.push({
+        apply: () => {
+          this.parent.insertBefore(this.start, insertionReference);
+          this.parent.insertBefore(this.end, insertionReference);
+          this.#mounted = true;
+        },
+        rollback: () => {
+          this.start.remove();
+          this.end.remove();
+          this.#mounted = false;
+        },
+      });
+      plan.aborts.push(() => this.disconnect());
+    }
+
+    if (canSkipRender) {
+      return getUnitNodes(this.parent, { start: this.start, end: this.end });
+    }
+
+    return yield* this.prepareUpdate(plan);
+  }
+
+  connect(): void {
+    if (this.#disposed || !this.start.isConnected) return;
+
+    const hotId = getHotComponentId(this.#component);
+    if (hotId && !this.#unsubscribeHotUpdate) {
+      this.#unsubscribeHotUpdate = subscribeToHotComponent(hotId, () =>
+        this.update(),
       );
     }
+  }
 
-    connectedCallback(): void {
-      const currentComponent = this.#component;
-      const hotId = currentComponent
-        ? getHotComponentId(currentComponent)
-        : undefined;
+  disconnect(): void {
+    if (this.#disposed) return;
+    this.#disposed = true;
+    this.#unsubscribeHotUpdate?.();
+    this.#unsubscribeHotUpdate = undefined;
+    this.cancelTransitionPreparation();
+    this.#hooks.disconnect();
 
-      if (hotId && !this.#unsubscribeHotUpdate) {
-        this.#unsubscribeHotUpdate = subscribeToHotComponent(hotId, () =>
-          this.update(),
-        );
-      }
-
-      if (this.#skipNextConnectedUpdate) {
-        this.#skipNextConnectedUpdate = false;
-        return;
-      }
-
-      this.update();
-    }
-
-    disconnectedCallback(): void {
-      this.#unsubscribeHotUpdate?.();
-      this.#unsubscribeHotUpdate = undefined;
-      this.cancelTransitionPreparation();
-      this.#hooks.disconnect();
-    }
-
-    matchesComponent(candidate: FunctionComponent): boolean {
-      return this.#component === candidate;
-    }
-
-    *updateComponent(
-      nextComponent: FunctionComponent,
-      renderComponent: () => VNodeChild,
-      suspenseBoundary?: SuspenseBoundary,
-      errorBoundary?: ErrorBoundaryContext,
-      props?: Readonly<Record<string, unknown>>,
-      plan?: RenderPlan,
-    ): RenderPreparation<void> {
-      const nextProps = props ?? {};
-      const memoOptions = getMemoOptions(nextComponent);
-
-      const canSkipRender =
-        this.#component === nextComponent &&
-        this.#hasRendered &&
-        memoOptions !== undefined &&
-        this.#parentSuspenseBoundary === suspenseBoundary &&
-        this.#parentErrorBoundary === errorBoundary &&
-        (memoOptions.arePropsEqual
-          ? memoOptions.arePropsEqual(this.#props, nextProps)
-          : shallowEqualProps(this.#props, nextProps));
-
-      this.#component = nextComponent;
-      this.#renderComponent = renderComponent;
-      this.#parentSuspenseBoundary = suspenseBoundary;
-      this.#suspenseBoundary =
-        nextComponent === Suspense
-          ? { suspend: (promise) => this.suspend(promise) }
-          : suspenseBoundary;
-      this.#parentErrorBoundary = errorBoundary;
-      this.#errorBoundary =
-        nextComponent === ErrorBoundary
-          ? { capture: (error) => this.capture(error) }
-          : errorBoundary;
-      this.#props = nextProps;
-
-      if (canSkipRender) return;
-
-      if (plan) {
-        if (!this.isConnected) {
-          this.#skipNextConnectedUpdate = true;
-        }
-
-        yield* this.prepareUpdate(plan);
-      } else if (this.isConnected) {
-        this.update();
+    for (const unit of getChildUnits(this.parent, {
+      start: this.start,
+      end: this.end,
+    })) {
+      if (unit.component) {
+        unit.component.disconnect();
+      } else {
+        for (const node of unit.nodes) disposePortals(node);
       }
     }
+  }
 
-    private cancelTransitionPreparation(): void {
-      updateScheduler.cancel(this.#transitionContinuation);
+  private cancelTransitionPreparation(): void {
+    updateScheduler.cancel(this.#transitionContinuation);
 
-      const plan = this.#transitionPlan;
-      this.#transitionPlan = undefined;
-      this.#transitionPreparation = undefined;
-      this.#transitionErrorBoundary = undefined;
+    const plan = this.#transitionPlan;
+    this.#transitionPlan = undefined;
+    this.#transitionPreparation = undefined;
+    this.#transitionErrorBoundary = undefined;
 
-      for (const abort of plan?.aborts ?? []) {
-        abort();
-      }
+    for (const abort of plan?.aborts ?? []) {
+      abort();
     }
+  }
 
-    private startTransitionPreparation(): void {
-      this.cancelTransitionPreparation();
+  private startTransitionPreparation(): void {
+    this.cancelTransitionPreparation();
 
-      const plan: RenderPlan = {
-        mutations: [],
-        afterMutations: [],
-        aborts: [],
-      };
+    const plan = createRenderPlan();
+    this.#transitionPlan = plan;
+    this.#transitionPreparation = this.prepareUpdate(plan);
+    updateScheduler.schedule(this.#transitionContinuation, "transition");
+  }
 
-      this.#transitionPlan = plan;
-      this.#transitionPreparation = this.prepareUpdate(plan);
-      updateScheduler.schedule(this.#transitionContinuation, "transition");
-    }
+  private continueTransition(): void {
+    const plan = this.#transitionPlan;
+    const preparation = this.#transitionPreparation;
 
-    private continueTransition(): void {
-      const plan = this.#transitionPlan;
-      const preparation = this.#transitionPreparation;
+    if (!plan || !preparation) return;
 
-      if (!plan || !preparation) return;
+    try {
+      withUpdatePriority("transition", () => {
+        const result = preparation.next();
 
-      try {
-        withUpdatePriority("transition", () => {
-          const result = preparation.next();
-
-          if (!result.done) {
-            updateScheduler.schedule(
-              this.#transitionContinuation,
-              "transition",
-            );
-            return;
-          }
-
-          const errorBoundary = this.#transitionErrorBoundary;
-          this.#transitionPlan = undefined;
-          this.#transitionPreparation = undefined;
-          this.#transitionErrorBoundary = undefined;
-
-          try {
-            commitRenderPlan(plan);
-          } catch (error) {
-            this.handleUpdateError(error, errorBoundary);
-          }
-        });
-      } catch (error) {
-        this.cancelTransitionPreparation();
-        throw error;
-      }
-    }
-
-    private suspend(promise: PromiseLike<unknown>): void {
-      if (this.#pendingPromises.has(promise)) return;
-
-      this.#pendingPromises.add(promise);
-      this.#showFallback = true;
-
-      queueMicrotask(() => {
-        if (this.isConnected) this.update();
-      });
-
-      void Promise.resolve(promise).then(
-        () => this.retry(promise),
-        () => this.retry(promise),
-      );
-    }
-
-    private retry(promise: PromiseLike<unknown>): void {
-      this.#pendingPromises.delete(promise);
-
-      if (this.#pendingPromises.size > 0) return;
-
-      this.#showFallback = false;
-      if (this.isConnected) this.update();
-    }
-
-    private capture(error: unknown): void {
-      if (this.#hasCapturedError) return;
-
-      this.#capturedError = error;
-      this.#hasCapturedError = true;
-
-      queueMicrotask(() => {
-        if (this.isConnected) this.update();
-      });
-    }
-
-    private handleUpdateError(
-      error: unknown,
-      errorBoundaryForView: ErrorBoundaryContext | undefined,
-    ): void {
-      this.#hooks.abortStateUpdates();
-
-      if (isPromiseLike(error)) {
-        const parentSuspenseBoundary = this.#parentSuspenseBoundary;
-
-        if (parentSuspenseBoundary) {
-          parentSuspenseBoundary.suspend(error);
+        if (!result.done) {
+          updateScheduler.schedule(this.#transitionContinuation, "transition");
           return;
         }
 
-        throw error;
-      }
+        const errorBoundary = this.#transitionErrorBoundary;
+        this.#transitionPlan = undefined;
+        this.#transitionPreparation = undefined;
+        this.#transitionErrorBoundary = undefined;
 
-      if (errorBoundaryForView) {
-        errorBoundaryForView.capture(error);
+        try {
+          commitRenderPlan(plan);
+        } catch (error) {
+          this.handleUpdateError(error, errorBoundary);
+        }
+      });
+    } catch (error) {
+      this.cancelTransitionPreparation();
+      throw error;
+    }
+  }
+
+  private suspend(promise: PromiseLike<unknown>): void {
+    if (this.#pendingPromises.has(promise)) return;
+
+    this.#pendingPromises.add(promise);
+    this.#showFallback = true;
+
+    queueMicrotask(() => {
+      if (this.start.isConnected) this.update();
+    });
+
+    void Promise.resolve(promise).then(
+      () => this.retry(promise),
+      () => this.retry(promise),
+    );
+  }
+
+  private retry(promise: PromiseLike<unknown>): void {
+    this.#pendingPromises.delete(promise);
+    if (this.#pendingPromises.size > 0) return;
+
+    this.#showFallback = false;
+    if (this.start.isConnected) this.update();
+  }
+
+  private capture(error: unknown): void {
+    if (this.#hasCapturedError) return;
+
+    this.#capturedError = error;
+    this.#hasCapturedError = true;
+
+    queueMicrotask(() => {
+      if (this.start.isConnected) this.update();
+    });
+  }
+
+  private handleUpdateError(
+    error: unknown,
+    errorBoundaryForView: ErrorBoundaryContext | undefined,
+  ): void {
+    this.#hooks.abortStateUpdates();
+
+    if (isPromiseLike(error)) {
+      if (this.#parentSuspenseBoundary) {
+        this.#parentSuspenseBoundary.suspend(error);
         return;
       }
 
       throw error;
     }
 
-    private *prepareUpdate(plan?: RenderPlan): RenderPreparation<void> {
-      const currentComponent = this.#component;
-
-      if (!currentComponent) {
-        throw new Error("Function component host has not been initialized.");
-      }
-
-      const renderComponent = this.#renderComponent;
-
-      if (!renderComponent) {
-        throw new Error("Function component host has no render function.");
-      }
-
-      const isSuspenseBoundary = currentComponent === Suspense;
-      const isErrorBoundary = currentComponent === ErrorBoundary;
-      const showingErrorFallback = isErrorBoundary && this.#hasCapturedError;
-      const errorBoundaryForView = showingErrorFallback
-        ? this.#parentErrorBoundary
-        : this.#errorBoundary;
-
-      if (plan) {
-        this.#transitionErrorBoundary = errorBoundaryForView;
-      }
-
-      const childSuspenseBoundary =
-        isSuspenseBoundary && this.#showFallback
-          ? this.#parentSuspenseBoundary
-          : this.#suspenseBoundary;
-      const childErrorBoundary = showingErrorFallback
-        ? this.#parentErrorBoundary
-        : this.#errorBoundary;
-
-      try {
-        let view: VNodeChild;
-
-        if (showingErrorFallback) {
-          const fallback = this.#props.fallback;
-
-          if (!isErrorFallback(fallback)) {
-            throw new TypeError("ErrorBoundary requires a fallback function.");
-          }
-
-          view = fallback(this.#capturedError);
-        } else if (isSuspenseBoundary && this.#showFallback) {
-          view = this.#props.fallback as VNodeChild;
-        } else {
-          view = this.#hooks.render(renderComponent);
-        }
-
-        if (plan) {
-          plan.aborts.push(() => this.#hooks.abortStateUpdates());
-
-          yield* prepareChildren(
-            this.#shadowRoot,
-            [view],
-            plan,
-            this.#styleElement,
-            childSuspenseBoundary,
-            childErrorBoundary,
-          );
-
-          plan.afterMutations.push(() => {
-            this.#hasRendered = true;
-
-            try {
-              this.#hooks.commitStateUpdates();
-              this.#hooks.commitEffects();
-            } catch (error) {
-              this.handleUpdateError(error, errorBoundaryForView);
-            }
-          });
-        } else {
-          reconcileChildren(
-            this.#shadowRoot,
-            [view],
-            this.#styleElement,
-            childSuspenseBoundary,
-            childErrorBoundary,
-          );
-
-          this.#hasRendered = true;
-          this.#hooks.commitStateUpdates();
-          this.#hooks.commitEffects();
-        }
-      } catch (error) {
-        this.handleUpdateError(error, errorBoundaryForView);
-      }
+    if (errorBoundaryForView) {
+      errorBoundaryForView.capture(error);
+      return;
     }
 
-    private update(): void {
-      if (getCurrentUpdatePriority() === "transition") {
-        this.startTransitionPreparation();
-        return;
+    throw error;
+  }
+
+  private *prepareUpdate(
+    plan: RenderPlan,
+  ): RenderPreparation<readonly Node[]> {
+    const currentComponent = this.#component;
+    const renderComponent = this.#renderComponent;
+
+    if (!renderComponent) {
+      throw new Error("Function component instance has no render function.");
+    }
+
+    const isSuspenseBoundary = currentComponent === Suspense;
+    const isErrorBoundary = currentComponent === ErrorBoundary;
+    const showingErrorFallback = isErrorBoundary && this.#hasCapturedError;
+    const errorBoundaryForView = showingErrorFallback
+      ? this.#parentErrorBoundary
+      : this.#errorBoundary;
+    this.#transitionErrorBoundary = errorBoundaryForView;
+
+    const childSuspenseBoundary =
+      isSuspenseBoundary && this.#showFallback
+        ? this.#parentSuspenseBoundary
+        : this.#suspenseBoundary;
+    const childErrorBoundary = showingErrorFallback
+      ? this.#parentErrorBoundary
+      : this.#errorBoundary;
+
+    try {
+      let view: VNodeChild;
+
+      if (showingErrorFallback) {
+        const fallback = this.#props.fallback;
+        if (!isErrorFallback(fallback)) {
+          throw new TypeError("ErrorBoundary requires a fallback function.");
+        }
+        view = fallback(this.#capturedError);
+      } else if (isSuspenseBoundary && this.#showFallback) {
+        view = this.#props.fallback as VNodeChild;
+      } else {
+        view = this.#hooks.render(renderComponent);
       }
-      this.cancelTransitionPreparation();
-      runPreparationToCompletion(this.prepareUpdate());
+
+      plan.aborts.push(() => this.#hooks.abortStateUpdates());
+      const nodes = yield* prepareChildren(
+        this.parent,
+        [view],
+        plan,
+        this.styleScope,
+        childSuspenseBoundary,
+        childErrorBoundary,
+        { start: this.start, end: this.end },
+      );
+
+      plan.afterMutations.push(() => {
+        this.#hasRendered = true;
+        this.connect();
+
+        try {
+          this.#hooks.commitStateUpdates();
+          this.#hooks.commitEffects();
+        } catch (error) {
+          this.handleUpdateError(error, errorBoundaryForView);
+        }
+      });
+
+      return nodes;
+    } catch (error) {
+      this.handleUpdateError(error, errorBoundaryForView);
+      return getUnitNodes(this.parent, { start: this.start, end: this.end });
     }
   }
 
-  customElements.define(tag, RelementFunctionComponent);
-  componentHostTags.add(tag);
+  private update(): void {
+    if (this.#disposed || !this.start.isConnected) return;
 
-  return tag;
+    if (getCurrentUpdatePriority() === "transition") {
+      this.startTransitionPreparation();
+      return;
+    }
+
+    this.cancelTransitionPreparation();
+    const plan = createRenderPlan();
+
+    try {
+      runPreparationToCompletion(this.prepareUpdate(plan));
+    } catch (error) {
+      for (const abort of plan.aborts) abort();
+      throw error;
+    }
+
+    commitRenderPlan(plan);
+  }
 }

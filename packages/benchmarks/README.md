@@ -62,18 +62,16 @@ total process or native DOM memory.
 - **Angular:** production AOT build, signals, `OnPush` row components, and
   `@for` with `track`.
 - **Relement:** production Vite build, keyed child reconciliation, hooks, and
-  the framework's Custom Element + Shadow DOM model. The `<tr>` stays in the
-  parent table because a Relement component renders inside a Custom Element's
-  Shadow DOM and cannot serve as a native table row. The runner therefore
-  compares the same cell-label component with memo enabled and disabled; both
-  variants have the same component-host structure.
+  an optional `memo` wrapper around a row component that returns a native
+  `<tr>`. Function components render directly into their parent DOM; only the
+  benchmark app's explicit `defineElement()` root uses a Custom Element and
+  Shadow DOM.
 
 The original no-memo report is preserved at
-[`results/benchmark-without-memo.json`](./results/benchmark-without-memo.json).
-It predates the cell-label component and is useful as a historical whole-app
-baseline, but is not an apples-to-apples measurement of the memo API. The
-current report includes a paired `relementMemoComparison` using the same
-production build, component, and cell-host structure for both variants.
+[`results/benchmark-without-memo.json`](./results/benchmark-without-memo.json)
+as a historical baseline from the previous renderer architecture. The current
+report includes a paired `relementMemoComparison` using the same production
+build and native row component for both variants; only `memo` differs.
 
 These are deliberately small client-side microbenchmarks, not a universal
 framework ranking. See the article for the environment, results, and caveats.

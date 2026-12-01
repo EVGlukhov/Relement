@@ -1,9 +1,9 @@
 # Relement
 
-Build UI with React-style function components, JSX, and hooks, then expose it
-as a native Custom Element. Relement renders each component inside Shadow DOM,
-so the resulting HTML element can be used without React in plain HTML or any
-framework.
+Build UI with function components, JSX, and hooks. Function components render
+directly into their parent DOM tree without adding host elements. Use
+`defineElement` when you want to expose a component as a native Custom Element
+with its own Shadow DOM.
 
 ## From component to Custom Element
 
@@ -31,9 +31,11 @@ when its state changes. Use the element in regular HTML:
 <x-counter></x-counter>
 ```
 
-The component model feels familiar to React developers, but the result is a
-standards-based Web Component that works with vanilla JavaScript and other UI
-frameworks.
+For ordinary function components, returned elements remain in the parent tree.
+For example, a component returning `<tr>` produces a real table row, not a
+custom-element wrapper. The component model feels familiar to React developers,
+while `defineElement` gives you a standards-based Web Component that works with
+vanilla JavaScript and other UI frameworks.
 
 ## Install
 
