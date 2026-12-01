@@ -15,7 +15,7 @@
 - Suspense, error boundaries, and portals.
 - Node.js 22 or later for the CLI and build tooling; TypeScript 7.x for TS/JSX projects.
 
-## [0.1.2] - 2026-12-01
+## [0.1.3] - 2026-12-01
 
 ### Added
 
