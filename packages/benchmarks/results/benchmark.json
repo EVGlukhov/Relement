@@ -1,0 +1,735 @@
+{
+  "generatedAt": "2026-12-01T17:37:42.684Z",
+  "protocol": {
+    "rows": 1000,
+    "warmupIterations": 3,
+    "measuredIterations": 15,
+    "timing": "JavaScript invocation to the first MutationObserver delivery for the DOM update",
+    "browserVersion": "159.0.8154.6",
+    "memory": "V8 heap delta from a loaded empty app to 1,000 rows, sampled seven times"
+  },
+  "environment": {
+    "platform": "darwin 25.6.0",
+    "architecture": "arm64",
+    "nodeVersion": "v24.14.0",
+    "cpu": "Apple M1 Pro",
+    "logicalCpuCount": 10,
+    "totalMemoryBytes": 17179869184
+  },
+  "results": [
+    {
+      "framework": "react",
+      "versions": {
+        "react": "19.3.1",
+        "reactDom": "19.3.1",
+        "vite": "8.4.0"
+      },
+      "bundle": {
+        "assetCount": 2,
+        "rawBytes": 221610,
+        "gzipBytes": 68809,
+        "files": [
+          "assets/index-CciQMXwD.js",
+          "assets/index-DGgpq-_h.css"
+        ]
+      },
+      "actions": {
+        "create": {
+          "medianMs": 6.4,
+          "p95Ms": 7,
+          "samplesMs": [
+            6.7,
+            6.3,
+            6.5,
+            6.3,
+            6.4,
+            6.4,
+            6.3,
+            6.5,
+            6.2,
+            6.6,
+            6.4,
+            6.2,
+            7,
+            6.3,
+            6.8
+          ]
+        },
+        "update": {
+          "medianMs": 1.1,
+          "p95Ms": 1.4,
+          "samplesMs": [
+            1.1,
+            1.1,
+            1.1,
+            1.1,
+            1,
+            1.2,
+            1.1,
+            1.1,
+            1,
+            1,
+            1,
+            1.1,
+            1.4,
+            0.9,
+            1.2
+          ]
+        },
+        "select": {
+          "medianMs": 0.6,
+          "p95Ms": 0.7,
+          "samplesMs": [
+            0.7,
+            0.7,
+            0.6,
+            0.6,
+            0.7,
+            0.6,
+            0.5,
+            0.5,
+            0.5,
+            0.7,
+            0.5,
+            0.5,
+            0.6,
+            0.6,
+            0.6
+          ]
+        },
+        "swap": {
+          "medianMs": 5.7,
+          "p95Ms": 6.3,
+          "samplesMs": [
+            5.8,
+            5.5,
+            6.3,
+            5.7,
+            5.5,
+            5.9,
+            6.2,
+            5.3,
+            5.9,
+            5.6,
+            5.5,
+            6.3,
+            5.3,
+            5.4,
+            6
+          ]
+        },
+        "remove": {
+          "medianMs": 0.5,
+          "p95Ms": 0.8,
+          "samplesMs": [
+            0.5,
+            0.5,
+            0.5,
+            0.5,
+            0.5,
+            0.4,
+            0.5,
+            0.7,
+            0.4,
+            0.5,
+            0.8,
+            0.6,
+            0.4,
+            0.5,
+            0.7
+          ]
+        },
+        "append": {
+          "medianMs": 5.1,
+          "p95Ms": 5.9,
+          "samplesMs": [
+            5.3,
+            5,
+            5.2,
+            4.9,
+            5.1,
+            5.1,
+            5,
+            5,
+            5.4,
+            4.9,
+            4.7,
+            5.9,
+            5.2,
+            5.3,
+            5
+          ]
+        },
+        "clear": {
+          "medianMs": 2.9,
+          "p95Ms": 3.2,
+          "samplesMs": [
+            2.9,
+            2.8,
+            3.2,
+            3.1,
+            2.9,
+            3,
+            2.5,
+            2.9,
+            3.1,
+            2.9,
+            2.6,
+            2.8,
+            2.8,
+            2.6,
+            2.6
+          ]
+        }
+      },
+      "retainedHeapDelta": {
+        "medianBytes": 1549368,
+        "samplesBytes": [
+          1549368,
+          1549368,
+          1549368,
+          1549368,
+          1549380,
+          1548280,
+          1549368
+        ],
+        "source": "Chromium CDP HeapProfiler.collectGarbage + Runtime.getHeapUsage"
+      }
+    },
+    {
+      "framework": "vue",
+      "versions": {
+        "vue": "3.5.46",
+        "vite": "8.4.0"
+      },
+      "bundle": {
+        "assetCount": 2,
+        "rawBytes": 67035,
+        "gzipBytes": 26191,
+        "files": [
+          "assets/index-BBrbg6x_.js",
+          "assets/index-DGgpq-_h.css"
+        ]
+      },
+      "actions": {
+        "create": {
+          "medianMs": 3.9,
+          "p95Ms": 4.1,
+          "samplesMs": [
+            3.9,
+            3.9,
+            3.9,
+            4,
+            3.9,
+            4.1,
+            4.1,
+            3.8,
+            3.8,
+            3.9,
+            4.1,
+            3.9,
+            3.9,
+            3.9,
+            4
+          ]
+        },
+        "update": {
+          "medianMs": 0.8,
+          "p95Ms": 1,
+          "samplesMs": [
+            0.7,
+            0.8,
+            0.9,
+            0.9,
+            0.9,
+            0.8,
+            1,
+            0.8,
+            0.8,
+            0.8,
+            0.9,
+            0.9,
+            0.8,
+            1,
+            0.8
+          ]
+        },
+        "select": {
+          "medianMs": 0.4,
+          "p95Ms": 0.5,
+          "samplesMs": [
+            0.5,
+            0.5,
+            0.4,
+            0.4,
+            0.4,
+            0.4,
+            0.4,
+            0.5,
+            0.4,
+            0.4,
+            0.5,
+            0.5,
+            0.4,
+            0.5,
+            0.3
+          ]
+        },
+        "swap": {
+          "medianMs": 0.5,
+          "p95Ms": 0.7,
+          "samplesMs": [
+            0.6,
+            0.5,
+            0.6,
+            0.5,
+            0.5,
+            0.6,
+            0.7,
+            0.5,
+            0.5,
+            0.7,
+            0.4,
+            0.6,
+            0.5,
+            0.5,
+            0.4
+          ]
+        },
+        "remove": {
+          "medianMs": 0.9,
+          "p95Ms": 1.1,
+          "samplesMs": [
+            0.9,
+            0.8,
+            0.8,
+            1,
+            0.9,
+            0.9,
+            1.1,
+            0.8,
+            0.9,
+            0.9,
+            0.9,
+            0.9,
+            1,
+            1,
+            0.9
+          ]
+        },
+        "append": {
+          "medianMs": 3.4,
+          "p95Ms": 3.6,
+          "samplesMs": [
+            3.6,
+            3.5,
+            3.1,
+            3.4,
+            3.4,
+            3.4,
+            3.5,
+            3.5,
+            3.2,
+            3.2,
+            3.1,
+            3.2,
+            3.3,
+            3.5,
+            3.1
+          ]
+        },
+        "clear": {
+          "medianMs": 3.2,
+          "p95Ms": 3.5,
+          "samplesMs": [
+            3.4,
+            3,
+            3.2,
+            3.5,
+            3.3,
+            3.1,
+            3.4,
+            3,
+            3,
+            3.4,
+            3.1,
+            2.9,
+            3.4,
+            3.5,
+            3.1
+          ]
+        }
+      },
+      "retainedHeapDelta": {
+        "medianBytes": 1383412,
+        "samplesBytes": [
+          1383412,
+          1383412,
+          1383412,
+          1383412,
+          1383176,
+          1383412,
+          1383412
+        ],
+        "source": "Chromium CDP HeapProfiler.collectGarbage + Runtime.getHeapUsage"
+      }
+    },
+    {
+      "framework": "angular",
+      "versions": {
+        "angular": "21.2.26",
+        "angularCli": "21.2.31",
+        "typescript": "5.9.3"
+      },
+      "bundle": {
+        "assetCount": 3,
+        "rawBytes": 153733,
+        "gzipBytes": 52520,
+        "files": [
+          "main.js",
+          "polyfills.js",
+          "styles.css"
+        ]
+      },
+      "actions": {
+        "create": {
+          "medianMs": 11.1,
+          "p95Ms": 11.8,
+          "samplesMs": [
+            11.6,
+            10.6,
+            11.3,
+            11.2,
+            11.1,
+            10.9,
+            11.8,
+            11.6,
+            11,
+            11,
+            11.1,
+            11.4,
+            11.1,
+            11.1,
+            11.2
+          ]
+        },
+        "update": {
+          "medianMs": 1.2,
+          "p95Ms": 1.3,
+          "samplesMs": [
+            1.2,
+            1.2,
+            1.2,
+            1.2,
+            1.3,
+            1.2,
+            1.2,
+            1.1,
+            1.2,
+            1.2,
+            1.1,
+            1.1,
+            1.1,
+            1.2,
+            0.9
+          ]
+        },
+        "select": {
+          "medianMs": 0.7,
+          "p95Ms": 0.8,
+          "samplesMs": [
+            0.7,
+            0.7,
+            0.8,
+            0.7,
+            0.7,
+            0.7,
+            0.7,
+            0.6,
+            0.6,
+            0.7,
+            0.6,
+            0.7,
+            0.6,
+            0.8,
+            0.7
+          ]
+        },
+        "swap": {
+          "medianMs": 2.8,
+          "p95Ms": 2.9,
+          "samplesMs": [
+            2.9,
+            2.8,
+            2.8,
+            2.8,
+            2.8,
+            2.5,
+            2.6,
+            2.7,
+            2.7,
+            2.7,
+            2.6,
+            2.8,
+            2.8,
+            2.8,
+            2.5
+          ]
+        },
+        "remove": {
+          "medianMs": 4.9,
+          "p95Ms": 5.2,
+          "samplesMs": [
+            5,
+            4.8,
+            5,
+            5,
+            4.8,
+            4.9,
+            4.7,
+            5,
+            4.9,
+            5.2,
+            4.7,
+            5.1,
+            5,
+            4.9,
+            4.6
+          ]
+        },
+        "append": {
+          "medianMs": 7.5,
+          "p95Ms": 8,
+          "samplesMs": [
+            7.5,
+            7.5,
+            7.5,
+            7.3,
+            7.7,
+            8,
+            7.4,
+            7.8,
+            7.6,
+            7.9,
+            7.7,
+            7.3,
+            7.4,
+            7.3,
+            7.3
+          ]
+        },
+        "clear": {
+          "medianMs": 5.2,
+          "p95Ms": 5.6,
+          "samplesMs": [
+            5.6,
+            5.6,
+            5.4,
+            5.1,
+            5.4,
+            5,
+            5.3,
+            4.9,
+            5.4,
+            4.9,
+            5,
+            5.1,
+            5.2,
+            4.6,
+            5.5
+          ]
+        }
+      },
+      "retainedHeapDelta": {
+        "medianBytes": 3213040,
+        "samplesBytes": [
+          3213544,
+          3211740,
+          3211812,
+          3213040,
+          3211812,
+          3213108,
+          3213112
+        ],
+        "source": "Chromium CDP HeapProfiler.collectGarbage + Runtime.getHeapUsage"
+      }
+    },
+    {
+      "framework": "relement",
+      "versions": {
+        "relement": "0.1.3",
+        "vite": "8.4.0"
+      },
+      "bundle": {
+        "assetCount": 1,
+        "rawBytes": 23561,
+        "gzipBytes": 7944,
+        "files": [
+          "assets/index-Bpx44Hhw.js"
+        ]
+      },
+      "actions": {
+        "create": {
+          "medianMs": 15.1,
+          "p95Ms": 16.4,
+          "samplesMs": [
+            14.6,
+            16.4,
+            15.1,
+            15.6,
+            15,
+            15.9,
+            15.2,
+            15.3,
+            14.4,
+            14.9,
+            15.3,
+            14.7,
+            15.1,
+            15.6,
+            15
+          ]
+        },
+        "update": {
+          "medianMs": 20.1,
+          "p95Ms": 35,
+          "samplesMs": [
+            19.8,
+            20.1,
+            19.9,
+            20.8,
+            21.2,
+            19.8,
+            21.3,
+            19.7,
+            35,
+            34.5,
+            19.6,
+            19.1,
+            20.8,
+            19.9,
+            20.3
+          ]
+        },
+        "select": {
+          "medianMs": 19.3,
+          "p95Ms": 20.2,
+          "samplesMs": [
+            18.8,
+            18.1,
+            19.6,
+            19.8,
+            20.1,
+            19,
+            18.6,
+            19.8,
+            19.3,
+            18.1,
+            19.7,
+            19.3,
+            18.3,
+            20.2,
+            18.3
+          ]
+        },
+        "swap": {
+          "medianMs": 23.7,
+          "p95Ms": 24.8,
+          "samplesMs": [
+            22.7,
+            22.3,
+            22.9,
+            24.8,
+            23.8,
+            24,
+            23.7,
+            21.2,
+            23.9,
+            22.4,
+            24.6,
+            22.2,
+            24.2,
+            22.3,
+            23.8
+          ]
+        },
+        "remove": {
+          "medianMs": 23.2,
+          "p95Ms": 24.3,
+          "samplesMs": [
+            22.3,
+            22,
+            22.9,
+            24.2,
+            23.2,
+            23.3,
+            24,
+            21.5,
+            24.3,
+            23.2,
+            23.8,
+            22.3,
+            22.8,
+            22.3,
+            23.2
+          ]
+        },
+        "append": {
+          "medianMs": 46.6,
+          "p95Ms": 49.5,
+          "samplesMs": [
+            47.2,
+            45.1,
+            46.3,
+            47,
+            46.6,
+            47.6,
+            48.1,
+            48.2,
+            49.5,
+            49.2,
+            46.3,
+            43.2,
+            43.7,
+            42.5,
+            44.8
+          ]
+        },
+        "clear": {
+          "medianMs": 4.1,
+          "p95Ms": 4.6,
+          "samplesMs": [
+            4.1,
+            4,
+            4.6,
+            4.5,
+            4.6,
+            4.6,
+            4.3,
+            4.2,
+            4.1,
+            4.5,
+            4,
+            3.8,
+            3.5,
+            3.8,
+            3.7
+          ]
+        }
+      },
+      "retainedHeapDelta": {
+        "medianBytes": 1143036,
+        "samplesBytes": [
+          1143036,
+          1143364,
+          1143028,
+          1143440,
+          1143324,
+          1142708,
+          1142792
+        ],
+        "source": "Chromium CDP HeapProfiler.collectGarbage + Runtime.getHeapUsage"
+      }
+    }
+  ]
+}

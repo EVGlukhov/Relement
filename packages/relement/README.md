@@ -1,7 +1,39 @@
 # Relement
 
-A lightweight TypeScript UI framework built on native Custom Elements,
-function components, and hooks.
+Build UI with React-style function components, JSX, and hooks, then expose it
+as a native Custom Element. Relement renders each component inside Shadow DOM,
+so the resulting HTML element can be used without React in plain HTML or any
+framework.
+
+## From component to Custom Element
+
+Write a component with JSX and hooks, then pass it to `defineElement`:
+
+```tsx
+import { defineElement, useState } from "@jgluhov/relement";
+
+defineElement("x-counter", () => {
+  const [count, setCount] = useState(0);
+
+  return (
+    <button onClick={() => setCount((current) => current + 1)}>
+      Count: {count}
+    </button>
+  );
+});
+```
+
+`defineElement` registers `<x-counter>` with the browser. Relement creates an
+open Shadow DOM for each instance, renders the component there, and updates it
+when its state changes. Use the element in regular HTML:
+
+```html
+<x-counter></x-counter>
+```
+
+The component model feels familiar to React developers, but the result is a
+standards-based Web Component that works with vanilla JavaScript and other UI
+frameworks.
 
 ## Install
 

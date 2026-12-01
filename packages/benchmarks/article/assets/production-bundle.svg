@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="390" viewBox="0 0 1080 390" role="img" aria-labelledby="title description">
+  <title id="title">Сжатый production bundle четырёх фреймворков</title>
+  <desc id="description">График построен из результатов production-бенчмарка.</desc>
+  <style>text{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#24292f}.muted{fill:#57606a}.grid{stroke:#d8dee4;stroke-width:1}</style>
+  <rect width="100%" height="100%" fill="#fff"/>
+  <text x="74" y="34" font-size="15" font-weight="600">Передаваемые JS + CSS assets, gzip, КБ</text>
+<line class="grid" x1="74" y1="66" x2="74" y2="330"/>
+<text class="muted" x="74" y="56" text-anchor="middle" font-size="12">0</text>
+<line class="grid" x1="192.57142857142856" y1="66" x2="192.57142857142856" y2="330"/>
+<text class="muted" x="192.57142857142856" y="56" text-anchor="middle" font-size="12">10</text>
+<line class="grid" x1="311.1428571428571" y1="66" x2="311.1428571428571" y2="330"/>
+<text class="muted" x="311.1428571428571" y="56" text-anchor="middle" font-size="12">20</text>
+<line class="grid" x1="429.7142857142857" y1="66" x2="429.7142857142857" y2="330"/>
+<text class="muted" x="429.7142857142857" y="56" text-anchor="middle" font-size="12">30</text>
+<line class="grid" x1="548.2857142857142" y1="66" x2="548.2857142857142" y2="330"/>
+<text class="muted" x="548.2857142857142" y="56" text-anchor="middle" font-size="12">40</text>
+<line class="grid" x1="666.8571428571429" y1="66" x2="666.8571428571429" y2="330"/>
+<text class="muted" x="666.8571428571429" y="56" text-anchor="middle" font-size="12">50</text>
+<line class="grid" x1="785.4285714285714" y1="66" x2="785.4285714285714" y2="330"/>
+<text class="muted" x="785.4285714285714" y="56" text-anchor="middle" font-size="12">60</text>
+<line class="grid" x1="904" y1="66" x2="904" y2="330"/>
+<text class="muted" x="904" y="56" text-anchor="middle" font-size="12">70</text>
+<text x="16" y="109" font-size="13" font-weight="600">React</text>
+<rect x="74" y="90" width="815.8781428571428" height="26" rx="4" fill="#087ea4"/>
+<text x="897.8781428571428" y="108" font-size="12">68.8 КБ</text>
+<text x="16" y="167" font-size="13" font-weight="600">Vue</text>
+<rect x="74" y="148" width="310.5504285714286" height="26" rx="4" fill="#42b883"/>
+<text x="392.5504285714286" y="166" font-size="12">26.2 КБ</text>
+<text x="16" y="225" font-size="13" font-weight="600">Angular</text>
+<rect x="74" y="206" width="622.7371428571429" height="26" rx="4" fill="#dd0031"/>
+<text x="704.7371428571429" y="224" font-size="12">52.5 КБ</text>
+<text x="16" y="283" font-size="13" font-weight="600">Relement</text>
+<rect x="74" y="264" width="94.19314285714286" height="26" rx="4" fill="#6f42c1"/>
+<text x="176.19314285714285" y="282" font-size="12">7.9 КБ</text>
+<text class="muted" x="16" y="360" font-size="12">Сумма gzip-размеров каждого production JS/CSS-файла; HTML не включён.</text>
+</svg>

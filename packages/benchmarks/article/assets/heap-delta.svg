@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="390" viewBox="0 0 1080 390" role="img" aria-labelledby="title description">
+  <title id="title">Изменение JS heap при создании 1 000 строк</title>
+  <desc id="description">График построен из результатов production-бенчмарка.</desc>
+  <style>text{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#24292f}.muted{fill:#57606a}.grid{stroke:#d8dee4;stroke-width:1}</style>
+  <rect width="100%" height="100%" fill="#fff"/>
+  <text x="74" y="34" font-size="15" font-weight="600">Изменение usedJSHeapSize: пустое приложение → 1 000 строк, МиБ</text>
+<line class="grid" x1="74" y1="66" x2="74" y2="330"/>
+<text class="muted" x="74" y="56" text-anchor="middle" font-size="12">0</text>
+<line class="grid" x1="281.5" y1="66" x2="281.5" y2="330"/>
+<text class="muted" x="281.5" y="56" text-anchor="middle" font-size="12">1</text>
+<line class="grid" x1="489" y1="66" x2="489" y2="330"/>
+<text class="muted" x="489" y="56" text-anchor="middle" font-size="12">2</text>
+<line class="grid" x1="696.5" y1="66" x2="696.5" y2="330"/>
+<text class="muted" x="696.5" y="56" text-anchor="middle" font-size="12">3</text>
+<line class="grid" x1="904" y1="66" x2="904" y2="330"/>
+<text class="muted" x="904" y="56" text-anchor="middle" font-size="12">4</text>
+<text x="16" y="109" font-size="13" font-weight="600">React</text>
+<rect x="74" y="90" width="306.60043716430664" height="26" rx="4" fill="#087ea4"/>
+<text x="388.60043716430664" y="108" font-size="12">1.48 МиБ</text>
+<text x="16" y="167" font-size="13" font-weight="600">Vue</text>
+<rect x="74" y="148" width="273.75983238220215" height="26" rx="4" fill="#42b883"/>
+<text x="355.75983238220215" y="166" font-size="12">1.32 МиБ</text>
+<text x="16" y="225" font-size="13" font-weight="600">Angular</text>
+<rect x="74" y="206" width="635.820198059082" height="26" rx="4" fill="#dd0031"/>
+<text x="717.820198059082" y="224" font-size="12">3.06 МиБ</text>
+<text x="16" y="283" font-size="13" font-weight="600">Relement</text>
+<rect x="74" y="264" width="226.19244575500488" height="26" rx="4" fill="#6f42c1"/>
+<text x="308.1924457550049" y="282" font-size="12">1.09 МиБ</text>
+<text class="muted" x="16" y="360" font-size="12">7 повторов с принудительной сборкой мусора между снимками; heap не включает всю нативную память DOM.</text>
+</svg>
