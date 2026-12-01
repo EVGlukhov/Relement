@@ -426,6 +426,50 @@ async function collectRelementMemoComparison(page, browser, baseUrl) {
   };
 }
 
+async function collectRelementRowCreationComparison(page, baseUrl) {
+  const variants = {
+    functionComponent: "?rowComponent=true",
+    inlineVNode: "?rowComponent=false",
+  };
+  const values = Object.fromEntries(
+    Object.keys(variants).map((variant) => [variant, []]),
+  );
+
+  for (
+    let iteration = 0;
+    iteration < warmupIterations + measuredIterations;
+    iteration += 1
+  ) {
+    const order =
+      iteration % 2 === 0
+        ? ["functionComponent", "inlineVNode"]
+        : ["inlineVNode", "functionComponent"];
+
+    for (const variant of order) {
+      await waitForApp(page, "relement", baseUrl, variants[variant]);
+      await page.evaluate(async () => {
+        if (!window.resetBenchmark) {
+          throw new Error("Benchmark reset API was not initialized.");
+        }
+
+        await window.resetBenchmark(0);
+      });
+
+      const duration = await runAction(page, "create");
+      if (iteration >= warmupIterations) {
+        values[variant].push(duration);
+      }
+    }
+  }
+
+  return {
+    sameProductionBuild: true,
+    order: "alternating variants per iteration",
+    functionComponent: summarize(values.functionComponent),
+    inlineVNode: summarize(values.inlineVNode),
+  };
+}
+
 async function readHeap(cdp) {
   await cdp.send("HeapProfiler.collectGarbage");
   const usage = await cdp.send("Runtime.getHeapUsage");
@@ -510,6 +554,7 @@ async function main() {
     const page = await browser.newPage();
     const results = [];
     let relementMemoComparison;
+    let relementRowCreationComparison;
 
     for (const framework of frameworkNames) {
       console.log(`Measuring ${framework}...`);
@@ -522,6 +567,8 @@ async function main() {
           browser,
           baseUrl,
         );
+        relementRowCreationComparison =
+          await collectRelementRowCreationComparison(page, baseUrl);
         actionsSummary = relementMemoComparison.withMemo.actions;
         heapDelta = relementMemoComparison.withMemo.retainedHeapDelta;
       } else {
@@ -553,6 +600,10 @@ async function main() {
       throw new Error("Relement memo comparison result is missing.");
     }
 
+    if (!relementRowCreationComparison) {
+      throw new Error("Relement row creation comparison result is missing.");
+    }
+
     const report = {
       generatedAt: new Date().toISOString(),
       protocol: {
@@ -573,6 +624,7 @@ async function main() {
       },
       results,
       relementMemoComparison,
+      relementRowCreationComparison,
     };
 
     await mkdir(resultsDirectory, { recursive: true });

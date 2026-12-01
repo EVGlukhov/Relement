@@ -30,7 +30,7 @@
 <rect x="74" y="206" width="622.7371428571429" height="26" rx="4" fill="#dd0031"/>
 <text x="704.7371428571429" y="224" font-size="12">52.5 КБ</text>
 <text x="16" y="283" font-size="13" font-weight="600">Relement (memo)</text>
-<rect x="74" y="264" width="105.90799999999999" height="26" rx="4" fill="#6f42c1"/>
-<text x="187.908" y="282" font-size="12">8.9 КБ</text>
+<rect x="74" y="264" width="107.03442857142856" height="26" rx="4" fill="#6f42c1"/>
+<text x="189.03442857142858" y="282" font-size="12">9.0 КБ</text>
 <text class="muted" x="16" y="360" font-size="12">Сумма gzip-размеров каждого production JS/CSS-файла; HTML не включён.</text>
 </svg>

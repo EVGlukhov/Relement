@@ -21,10 +21,10 @@
 <rect x="74" y="148" width="273.75983238220215" height="26" rx="4" fill="#42b883"/>
 <text x="355.75983238220215" y="166" font-size="12">1.32 МиБ</text>
 <text x="16" y="225" font-size="13" font-weight="600">Angular</text>
-<rect x="74" y="206" width="635.8344459533691" height="26" rx="4" fill="#dd0031"/>
-<text x="717.8344459533691" y="224" font-size="12">3.06 МиБ</text>
+<rect x="74" y="206" width="635.826530456543" height="26" rx="4" fill="#dd0031"/>
+<text x="717.826530456543" y="224" font-size="12">3.06 МиБ</text>
 <text x="16" y="283" font-size="13" font-weight="600">Relement (memo)</text>
-<rect x="74" y="264" width="427.0608425140381" height="26" rx="4" fill="#6f42c1"/>
-<text x="509.0608425140381" y="282" font-size="12">2.06 МиБ</text>
+<rect x="74" y="264" width="428.51966857910156" height="26" rx="4" fill="#6f42c1"/>
+<text x="510.51966857910156" y="282" font-size="12">2.07 МиБ</text>
 <text class="muted" x="16" y="360" font-size="12">7 повторов с принудительной сборкой мусора между снимками; heap не включает всю нативную память DOM.</text>
 </svg>

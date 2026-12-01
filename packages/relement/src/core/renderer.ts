@@ -1042,15 +1042,26 @@ function* prepareChildren(
   addStyleUpdates(plan, styleScope, nextChildren);
 
   const previousUnits = getChildUnits(parent, range);
+  let keyedPreviousUnits: Map<VNodeKey, ChildUnit> | undefined;
+  for (const unit of previousUnits) {
+    const key = unit.key;
+    if (key === undefined) continue;
+
+    keyedPreviousUnits ??= new Map();
+    if (!keyedPreviousUnits.has(key)) keyedPreviousUnits.set(key, unit);
+  }
+
   const previousNodes = previousUnits.flatMap((unit) => unit.nodes);
   const previousNodeSet = new Set(previousNodes);
   const usedUnits = new Set<ChildUnit>();
-  const keys = new Set<VNodeKey>();
+  let keys: Set<VNodeKey> | undefined;
 
   for (const child of nextChildren) {
     const key = getChildKey(child);
 
     if (key === undefined) continue;
+    keys ??= new Set();
+
     if (keys.has(key)) {
       throw new Error(`Duplicate key "${key}" among siblings.`);
     }
@@ -1071,9 +1082,7 @@ function* prepareChildren(
           previousUnits[index].key === undefined
           ? previousUnits[index]
           : undefined
-        : previousUnits.find(
-            (unit) => !usedUnits.has(unit) && unit.key === key,
-          );
+        : keyedPreviousUnits?.get(key);
 
     if (current) usedUnits.add(current);
 
@@ -1085,7 +1094,6 @@ function* prepareChildren(
       styleScope,
       suspenseBoundary,
       errorBoundary,
-      range,
     );
 
     nextUnits.push(next);
@@ -1093,24 +1101,28 @@ function* prepareChildren(
     const keyNode = next.nodes[0];
     const previousKey = nodeKeys.get(keyNode);
 
-    plan.mutations.push({
-      apply: () => {
-        if (key === undefined) {
-          nodeKeys.delete(keyNode);
-        } else {
-          nodeKeys.set(keyNode, key);
-        }
-      },
-      rollback: () => {
-        if (previousKey === undefined) {
-          nodeKeys.delete(keyNode);
-        } else {
-          nodeKeys.set(keyNode, previousKey);
-        }
-      },
-    });
+    if (key !== previousKey) {
+      plan.mutations.push({
+        apply: () => {
+          if (key === undefined) {
+            nodeKeys.delete(keyNode);
+          } else {
+            nodeKeys.set(keyNode, key);
+          }
+        },
+        rollback: () => {
+          if (previousKey === undefined) {
+            nodeKeys.delete(keyNode);
+          } else {
+            nodeKeys.set(keyNode, previousKey);
+          }
+        },
+      });
+    }
 
-    yield;
+    if (getCurrentUpdatePriority() === "transition") {
+      yield;
+    }
   }
 
   const nextNodes = nextUnits.flatMap((unit) => unit.nodes);
@@ -1121,10 +1133,13 @@ function* prepareChildren(
   >();
 
   for (const node of nextNodes) {
-    originalLocations.set(node, {
-      parent: node.parentNode,
-      nextSibling: node.nextSibling,
-    });
+    const originalParent = node.parentNode;
+    if (originalParent && originalParent !== parent) {
+      originalLocations.set(node, {
+        parent: originalParent,
+        nextSibling: node.nextSibling,
+      });
+    }
   }
 
   const removeNodes = previousNodes.filter(
@@ -1132,13 +1147,25 @@ function* prepareChildren(
       !usedNodes.has(node) &&
       !(node instanceof HTMLElement && portalContainers.has(node)),
   );
-  const removedComponents = previousUnits
-    .filter((unit) => unit.component)
-    .filter(
-      (unit) =>
-        !nextUnits.some((nextUnit) => nextUnit.component === unit.component),
-    )
-    .map((unit) => unit.component!);
+  let nextComponentInstances: Set<FunctionComponentInstance> | undefined;
+  const removedComponents: FunctionComponentInstance[] = [];
+  for (const unit of previousUnits) {
+    const component = unit.component;
+    if (!component) continue;
+
+    if (!nextComponentInstances) {
+      nextComponentInstances = new Set();
+      for (const nextUnit of nextUnits) {
+        if (nextUnit.component) {
+          nextComponentInstances.add(nextUnit.component);
+        }
+      }
+    }
+
+    if (!nextComponentInstances.has(component)) {
+      removedComponents.push(component);
+    }
+  }
 
   plan.mutations.push({
     apply: () => {

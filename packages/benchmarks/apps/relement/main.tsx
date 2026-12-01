@@ -50,6 +50,8 @@ const RowComponent =
   new URLSearchParams(window.location.search).get("memo") === "false"
     ? Row
     : MemoizedRow;
+const renderRowsAsComponents =
+  new URLSearchParams(window.location.search).get("rowComponent") !== "false";
 
 function BenchmarkApp() {
   const [rows, setRows] = useState<BenchmarkRow[]>([]);
@@ -134,14 +136,31 @@ function BenchmarkApp() {
               <td colSpan={3}>No rows</td>
             </tr>
           ) : (
-            rows.map((row) => (
-              <RowComponent
-                key={row.id}
-                row={row}
-                selected={selectedId === row.id}
-                onSelect={selectRow}
-              />
-            ))
+            rows.map((row) => {
+              const selected = selectedId === row.id;
+
+              return renderRowsAsComponents ? (
+                <RowComponent
+                  key={row.id}
+                  row={row}
+                  selected={selected}
+                  onSelect={selectRow}
+                />
+              ) : (
+                <tr
+                  key={row.id}
+                  className={selected ? "selected" : ""}
+                  data-row-id={row.id}
+                  data-label={row.label}
+                >
+                  <td>{row.id}</td>
+                  <td>{row.label}</td>
+                  <td>
+                    <button onClick={() => selectRow(row.id)}>Select</button>
+                  </td>
+                </tr>
+              );
+            })
           )}
         </tbody>
       </table>

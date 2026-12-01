@@ -6,91 +6,89 @@
   <text x="250" y="32" font-size="15" font-weight="600">Время от запуска операции до DOM commit, мс</text>
 <line class="grid" x1="250" y1="62" x2="250" y2="716"/>
 <text class="muted" x="250" y="54" text-anchor="middle" font-size="12">0</text>
-<line class="grid" x1="312.72727272727275" y1="62" x2="312.72727272727275" y2="716"/>
-<text class="muted" x="312.72727272727275" y="54" text-anchor="middle" font-size="12">5</text>
-<line class="grid" x1="375.45454545454544" y1="62" x2="375.45454545454544" y2="716"/>
-<text class="muted" x="375.45454545454544" y="54" text-anchor="middle" font-size="12">10</text>
-<line class="grid" x1="438.18181818181813" y1="62" x2="438.18181818181813" y2="716"/>
-<text class="muted" x="438.18181818181813" y="54" text-anchor="middle" font-size="12">15</text>
-<line class="grid" x1="500.9090909090909" y1="62" x2="500.9090909090909" y2="716"/>
-<text class="muted" x="500.9090909090909" y="54" text-anchor="middle" font-size="12">20</text>
-<line class="grid" x1="563.6363636363636" y1="62" x2="563.6363636363636" y2="716"/>
-<text class="muted" x="563.6363636363636" y="54" text-anchor="middle" font-size="12">25</text>
-<line class="grid" x1="626.3636363636363" y1="62" x2="626.3636363636363" y2="716"/>
-<text class="muted" x="626.3636363636363" y="54" text-anchor="middle" font-size="12">30</text>
-<line class="grid" x1="689.090909090909" y1="62" x2="689.090909090909" y2="716"/>
-<text class="muted" x="689.090909090909" y="54" text-anchor="middle" font-size="12">35</text>
-<line class="grid" x1="751.8181818181818" y1="62" x2="751.8181818181818" y2="716"/>
-<text class="muted" x="751.8181818181818" y="54" text-anchor="middle" font-size="12">40</text>
-<line class="grid" x1="814.5454545454546" y1="62" x2="814.5454545454546" y2="716"/>
-<text class="muted" x="814.5454545454546" y="54" text-anchor="middle" font-size="12">45</text>
-<line class="grid" x1="877.2727272727273" y1="62" x2="877.2727272727273" y2="716"/>
-<text class="muted" x="877.2727272727273" y="54" text-anchor="middle" font-size="12">50</text>
+<line class="grid" x1="319" y1="62" x2="319" y2="716"/>
+<text class="muted" x="319" y="54" text-anchor="middle" font-size="12">5</text>
+<line class="grid" x1="388" y1="62" x2="388" y2="716"/>
+<text class="muted" x="388" y="54" text-anchor="middle" font-size="12">10</text>
+<line class="grid" x1="457" y1="62" x2="457" y2="716"/>
+<text class="muted" x="457" y="54" text-anchor="middle" font-size="12">15</text>
+<line class="grid" x1="526" y1="62" x2="526" y2="716"/>
+<text class="muted" x="526" y="54" text-anchor="middle" font-size="12">20</text>
+<line class="grid" x1="595" y1="62" x2="595" y2="716"/>
+<text class="muted" x="595" y="54" text-anchor="middle" font-size="12">25</text>
+<line class="grid" x1="664" y1="62" x2="664" y2="716"/>
+<text class="muted" x="664" y="54" text-anchor="middle" font-size="12">30</text>
+<line class="grid" x1="733" y1="62" x2="733" y2="716"/>
+<text class="muted" x="733" y="54" text-anchor="middle" font-size="12">35</text>
+<line class="grid" x1="802" y1="62" x2="802" y2="716"/>
+<text class="muted" x="802" y="54" text-anchor="middle" font-size="12">40</text>
+<line class="grid" x1="871" y1="62" x2="871" y2="716"/>
+<text class="muted" x="871" y="54" text-anchor="middle" font-size="12">45</text>
 <line class="grid" x1="940" y1="62" x2="940" y2="716"/>
-<text class="muted" x="940" y="54" text-anchor="middle" font-size="12">55</text>
+<text class="muted" x="940" y="54" text-anchor="middle" font-size="12">50</text>
 <text x="16" y="111" font-size="13" font-weight="600">Создание 1 000 строк</text>
-<rect x="250" y="84" width="81.54545454545455" height="11" rx="3" fill="#087ea4"/>
-<text class="muted" x="337.54545454545456" y="94" font-size="11">6.50</text>
-<rect x="250" y="99" width="48.92727272727273" height="11" rx="3" fill="#42b883"/>
-<text class="muted" x="304.92727272727274" y="109" font-size="11">3.90</text>
-<rect x="250" y="114" width="146.78181818181818" height="11" rx="3" fill="#dd0031"/>
-<text class="muted" x="402.78181818181815" y="124" font-size="11">11.70</text>
-<rect x="250" y="129" width="281.0181818181818" height="11" rx="3" fill="#6f42c1"/>
-<text class="muted" x="537.0181818181818" y="139" font-size="11">22.40</text>
+<rect x="250" y="84" width="88.32000000000001" height="11" rx="3" fill="#087ea4"/>
+<text class="muted" x="344.32" y="94" font-size="11">6.40</text>
+<rect x="250" y="99" width="53.82" height="11" rx="3" fill="#42b883"/>
+<text class="muted" x="309.82" y="109" font-size="11">3.90</text>
+<rect x="250" y="114" width="154.55999999999997" height="11" rx="3" fill="#dd0031"/>
+<text class="muted" x="410.55999999999995" y="124" font-size="11">11.20</text>
+<rect x="250" y="129" width="262.2" height="11" rx="3" fill="#6f42c1"/>
+<text class="muted" x="518.2" y="139" font-size="11">19.00</text>
 <text x="16" y="197" font-size="13" font-weight="600">Обновление каждой 10-й строки</text>
-<rect x="250" y="170" width="13.8" height="11" rx="3" fill="#087ea4"/>
-<text class="muted" x="269.8" y="180" font-size="11">1.10</text>
-<rect x="250" y="185" width="11.290909090909091" height="11" rx="3" fill="#42b883"/>
-<text class="muted" x="267.2909090909091" y="195" font-size="11">0.90</text>
-<rect x="250" y="200" width="16.30909090909091" height="11" rx="3" fill="#dd0031"/>
-<text class="muted" x="272.3090909090909" y="210" font-size="11">1.30</text>
-<rect x="250" y="215" width="191.94545454545457" height="11" rx="3" fill="#6f42c1"/>
-<text class="muted" x="447.9454545454546" y="225" font-size="11">15.30</text>
+<rect x="250" y="170" width="15.180000000000001" height="11" rx="3" fill="#087ea4"/>
+<text class="muted" x="271.18" y="180" font-size="11">1.10</text>
+<rect x="250" y="185" width="11.040000000000001" height="11" rx="3" fill="#42b883"/>
+<text class="muted" x="267.04" y="195" font-size="11">0.80</text>
+<rect x="250" y="200" width="17.94" height="11" rx="3" fill="#dd0031"/>
+<text class="muted" x="273.94" y="210" font-size="11">1.30</text>
+<rect x="250" y="215" width="53.82" height="11" rx="3" fill="#6f42c1"/>
+<text class="muted" x="309.82" y="225" font-size="11">3.90</text>
 <text x="16" y="283" font-size="13" font-weight="600">Выбор строки</text>
-<rect x="250" y="256" width="7.5272727272727264" height="11" rx="3" fill="#087ea4"/>
-<text class="muted" x="263.5272727272727" y="266" font-size="11">0.60</text>
-<rect x="250" y="271" width="5.0181818181818185" height="11" rx="3" fill="#42b883"/>
-<text class="muted" x="261.0181818181818" y="281" font-size="11">0.40</text>
-<rect x="250" y="286" width="10.036363636363637" height="11" rx="3" fill="#dd0031"/>
-<text class="muted" x="266.03636363636366" y="296" font-size="11">0.80</text>
-<rect x="250" y="301" width="117.92727272727274" height="11" rx="3" fill="#6f42c1"/>
-<text class="muted" x="373.92727272727274" y="311" font-size="11">9.40</text>
+<rect x="250" y="256" width="8.28" height="11" rx="3" fill="#087ea4"/>
+<text class="muted" x="264.28" y="266" font-size="11">0.60</text>
+<rect x="250" y="271" width="5.5200000000000005" height="11" rx="3" fill="#42b883"/>
+<text class="muted" x="261.52" y="281" font-size="11">0.40</text>
+<rect x="250" y="286" width="11.040000000000001" height="11" rx="3" fill="#dd0031"/>
+<text class="muted" x="267.04" y="296" font-size="11">0.80</text>
+<rect x="250" y="301" width="26.22" height="11" rx="3" fill="#6f42c1"/>
+<text class="muted" x="282.22" y="311" font-size="11">1.90</text>
 <text x="16" y="369" font-size="13" font-weight="600">Перестановка строк</text>
-<rect x="250" y="342" width="71.50909090909092" height="11" rx="3" fill="#087ea4"/>
-<text class="muted" x="327.5090909090909" y="352" font-size="11">5.70</text>
-<rect x="250" y="357" width="6.2727272727272725" height="11" rx="3" fill="#42b883"/>
-<text class="muted" x="262.27272727272725" y="367" font-size="11">0.50</text>
-<rect x="250" y="372" width="35.127272727272725" height="11" rx="3" fill="#dd0031"/>
-<text class="muted" x="291.1272727272727" y="382" font-size="11">2.80</text>
-<rect x="250" y="387" width="168.10909090909092" height="11" rx="3" fill="#6f42c1"/>
-<text class="muted" x="424.1090909090909" y="397" font-size="11">13.40</text>
+<rect x="250" y="342" width="77.27999999999999" height="11" rx="3" fill="#087ea4"/>
+<text class="muted" x="333.28" y="352" font-size="11">5.60</text>
+<rect x="250" y="357" width="6.9" height="11" rx="3" fill="#42b883"/>
+<text class="muted" x="262.9" y="367" font-size="11">0.50</text>
+<rect x="250" y="372" width="38.63999999999999" height="11" rx="3" fill="#dd0031"/>
+<text class="muted" x="294.64" y="382" font-size="11">2.80</text>
+<rect x="250" y="387" width="89.7" height="11" rx="3" fill="#6f42c1"/>
+<text class="muted" x="345.7" y="397" font-size="11">6.50</text>
 <text x="16" y="455" font-size="13" font-weight="600">Удаление первой строки</text>
-<rect x="250" y="428" width="7.5272727272727264" height="11" rx="3" fill="#087ea4"/>
-<text class="muted" x="263.5272727272727" y="438" font-size="11">0.60</text>
-<rect x="250" y="443" width="11.290909090909091" height="11" rx="3" fill="#42b883"/>
-<text class="muted" x="267.2909090909091" y="453" font-size="11">0.90</text>
-<rect x="250" y="458" width="62.72727272727273" height="11" rx="3" fill="#dd0031"/>
-<text class="muted" x="318.72727272727275" y="468" font-size="11">5.00</text>
-<rect x="250" y="473" width="114.16363636363636" height="11" rx="3" fill="#6f42c1"/>
-<text class="muted" x="370.16363636363633" y="483" font-size="11">9.10</text>
+<rect x="250" y="428" width="6.9" height="11" rx="3" fill="#087ea4"/>
+<text class="muted" x="262.9" y="438" font-size="11">0.50</text>
+<rect x="250" y="443" width="12.420000000000002" height="11" rx="3" fill="#42b883"/>
+<text class="muted" x="268.42" y="453" font-size="11">0.90</text>
+<rect x="250" y="458" width="69" height="11" rx="3" fill="#dd0031"/>
+<text class="muted" x="325" y="468" font-size="11">5.00</text>
+<rect x="250" y="473" width="24.840000000000003" height="11" rx="3" fill="#6f42c1"/>
+<text class="muted" x="280.84000000000003" y="483" font-size="11">1.80</text>
 <text x="16" y="541" font-size="13" font-weight="600">Добавление 1 000 строк</text>
-<rect x="250" y="514" width="65.23636363636363" height="11" rx="3" fill="#087ea4"/>
-<text class="muted" x="321.23636363636365" y="524" font-size="11">5.20</text>
-<rect x="250" y="529" width="41.4" height="11" rx="3" fill="#42b883"/>
-<text class="muted" x="297.4" y="539" font-size="11">3.30</text>
-<rect x="250" y="544" width="95.34545454545454" height="11" rx="3" fill="#dd0031"/>
-<text class="muted" x="351.3454545454546" y="554" font-size="11">7.60</text>
-<rect x="250" y="559" width="544.4727272727273" height="11" rx="3" fill="#6f42c1"/>
-<text class="muted" x="800.4727272727273" y="569" font-size="11">43.40</text>
+<rect x="250" y="514" width="69" height="11" rx="3" fill="#087ea4"/>
+<text class="muted" x="325" y="524" font-size="11">5.00</text>
+<rect x="250" y="529" width="48.300000000000004" height="11" rx="3" fill="#42b883"/>
+<text class="muted" x="304.3" y="539" font-size="11">3.50</text>
+<rect x="250" y="544" width="107.64" height="11" rx="3" fill="#dd0031"/>
+<text class="muted" x="363.64" y="554" font-size="11">7.80</text>
+<rect x="250" y="559" width="234.60000000000002" height="11" rx="3" fill="#6f42c1"/>
+<text class="muted" x="490.6" y="569" font-size="11">17.00</text>
 <text x="16" y="627" font-size="13" font-weight="600">Очистка таблицы</text>
-<rect x="250" y="600" width="35.127272727272725" height="11" rx="3" fill="#087ea4"/>
-<text class="muted" x="291.1272727272727" y="610" font-size="11">2.80</text>
-<rect x="250" y="615" width="40.14545454545455" height="11" rx="3" fill="#42b883"/>
-<text class="muted" x="296.1454545454545" y="625" font-size="11">3.20</text>
-<rect x="250" y="630" width="66.49090909090908" height="11" rx="3" fill="#dd0031"/>
-<text class="muted" x="322.4909090909091" y="640" font-size="11">5.30</text>
-<rect x="250" y="645" width="76.52727272727272" height="11" rx="3" fill="#6f42c1"/>
-<text class="muted" x="332.5272727272727" y="655" font-size="11">6.10</text>
+<rect x="250" y="600" width="38.63999999999999" height="11" rx="3" fill="#087ea4"/>
+<text class="muted" x="294.64" y="610" font-size="11">2.80</text>
+<rect x="250" y="615" width="45.54" height="11" rx="3" fill="#42b883"/>
+<text class="muted" x="301.54" y="625" font-size="11">3.30</text>
+<rect x="250" y="630" width="70.38" height="11" rx="3" fill="#dd0031"/>
+<text class="muted" x="326.38" y="640" font-size="11">5.10</text>
+<rect x="250" y="645" width="88.32000000000001" height="11" rx="3" fill="#6f42c1"/>
+<text class="muted" x="344.32" y="655" font-size="11">6.40</text>
 <rect x="250" y="729" width="12" height="12" rx="2" fill="#087ea4"/>
 <text x="268" y="740" font-size="12">React</text>
 <rect x="440" y="729" width="12" height="12" rx="2" fill="#42b883"/>
