@@ -18,6 +18,15 @@
     subsequent child changes; keep named slots explicit.
   - Add type, rendering, browser projection, and documentation coverage.
 
+- [ ] **Pass arbitrary JSX props to `defineElement`**
+  - Keep the public JSX syntax unchanged while preserving object and function
+    values, including Map and Set, instead of coercing them to strings.
+  - Deliver these values through an internal prop channel and re-render when
+    incoming props change; keep native HTML attributes string-based.
+  - [x] Test reference preservation, prop updates and removal, and that objects
+    are not stringified into HTML attributes.
+  - [ ] Test coexistence with observed string attributes.
+
 - [ ] **Add prioritized and interruptible rendering**
   - [x] Process urgent updates before transition work; preserve queued state
     updates and let newer work supersede pending transition renders.

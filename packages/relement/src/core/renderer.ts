@@ -21,6 +21,7 @@ import {
   getCurrentUpdatePriority,
   withUpdatePriority,
 } from "./update-priority.js";
+import { definedElementPropReceivers } from "./defined-element-props.js";
 
 const nodeKeys = new WeakMap<Node, VNodeKey>();
 const selectDefaultValues = new WeakMap<
@@ -381,11 +382,37 @@ function updateElementProps(
   props: Readonly<Record<string, unknown>>,
 ): void {
   const previous = elementProps.get(element) ?? {};
+  const propReceiver = definedElementPropReceivers.get(element);
+  const jsxProps: Record<string, unknown> = {};
+
+  if (propReceiver) {
+    for (const [name, value] of Object.entries(props)) {
+      const isCompleteValue =
+        value !== null &&
+        (typeof value === "object" || typeof value === "function");
+
+      if (
+        name !== "children" &&
+        (!propReceiver.observedAttributes.has(name) || isCompleteValue)
+      ) {
+        jsxProps[name] = value;
+      }
+    }
+  }
+
   const names = new Set([...Object.keys(previous), ...Object.keys(props)]);
 
   for (const name of names) {
     const oldValue = previous[name];
     const value = props[name];
+
+    if (propReceiver && name === "children") continue;
+
+    const shouldUsePropChannel =
+      propReceiver !== undefined &&
+      (!propReceiver.observedAttributes.has(name) ||
+        (value !== null &&
+          (typeof value === "object" || typeof value === "function")));
 
     if (Object.is(oldValue, value)) continue;
 
@@ -422,7 +449,7 @@ function updateElementProps(
 
     if (name.startsWith("on") && isEventHandler(value)) {
       element.addEventListener(name.slice(2).toLowerCase(), value);
-    } else {
+    } else if (!shouldUsePropChannel) {
       const attributeName = name === "className" ? "class" : name;
 
       if (value === false || value === null || value === undefined) {
@@ -433,6 +460,7 @@ function updateElementProps(
     }
   }
 
+  propReceiver?.setProps(jsxProps);
   elementProps.set(element, props);
 }
 

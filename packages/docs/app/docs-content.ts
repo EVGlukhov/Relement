@@ -539,25 +539,29 @@ registerGlobalStyles(
     group: "Browser platform",
     title: "Native Custom Elements",
     lead:
-      "Use defineElement when a public HTML tag is useful. Observed attributes arrive as strings or null; children are projected through the native default slot.",
+      "Use defineElement when a public HTML tag is useful. Observed attributes arrive as strings or null; other JSX props preserve their JavaScript values, and children are projected through the native default slot.",
     example: String.raw`import { defineElement } from "@jgluhov/relement";
 
-defineElement<{ name: string | null }>(
+const options = new Map([["theme", "dark"]]);
+
+defineElement<{ name: string | null; options: Map<string, string> }>(
   "x-greeting",
-  ({ name, children }) => (
+  ({ name, options, children }) => (
     <article>
       <h2>Hello, {name ?? "there"}</h2>
+      <p>Theme: {options.get("theme")}</p>
       <div>{children}</div>
     </article>
   ),
   ["name"],
 );
 
-<x-greeting name="Ada">
+<x-greeting name="Ada" options={options}>
   <strong>Welcome to Relement</strong>
 </x-greeting>`,
     notes: [
       "The registered element uses an open Shadow Root and supports Relement hooks inside its render callback.",
+      "Observed attributes remain native string attributes. Other JSX props, such as options={options}, are passed through an internal channel without serialization; literal HTML attributes are always strings.",
       "children is a native <slot> placeholder; the browser keeps light-DOM children in place and updates their distribution automatically. Use named <slot> elements explicitly when needed.",
     ],
   },

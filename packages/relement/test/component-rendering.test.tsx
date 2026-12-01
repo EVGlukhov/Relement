@@ -13,7 +13,7 @@ Object.assign(globalThis, {
   customElements: dom.customElements,
 });
 
-const { createRoot, registerGlobalStyles, Suspense, Portal } =
+const { createRoot, defineElement, registerGlobalStyles, Suspense, Portal } =
   await import("../src/index.js");
 
 function queryAllDeep<T extends Element>(
@@ -421,4 +421,91 @@ test("shows an error fallback when a layout effect throws after commit", async (
   } finally {
     host.remove();
   }
+});
+
+test("passes object and function props to defined elements", () => {
+  const values = new Map([["answer", 42]]);
+  const selected = new Set(["first"]);
+  const formatter = (value: number) => `answer:${value}`;
+
+  let receivedValues: Map<string, number> | undefined;
+  let receivedSelected: Set<string> | undefined;
+  let receivedFormatter: typeof formatter | undefined;
+
+  defineElement<{
+    values: Map<string, number>;
+    selected: Set<string>;
+    formatter: (value: number) => string;
+  }>(
+    "x-object-props-test",
+    ({
+      values: propValues,
+      selected: propSelected,
+      formatter: propFormatter,
+    }) => {
+      receivedValues = propValues;
+      receivedSelected = propSelected;
+      receivedFormatter = propFormatter;
+
+      const text =
+        propValues instanceof Map && typeof propFormatter === "function"
+          ? propFormatter(propValues.get("answer") ?? 0)
+          : "missing";
+
+      return <p>{text}</p>;
+    },
+  );
+
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+
+  root.render(
+    <x-object-props-test
+      values={values}
+      selected={selected}
+      formatter={formatter}
+    />,
+  );
+
+  const element = host.querySelector("x-object-props-test");
+  assert.ok(element);
+  assert.equal(element.getAttribute("values"), null);
+  assert.equal(receivedValues, values);
+  assert.equal(receivedSelected, selected);
+  assert.equal(receivedFormatter, formatter);
+  assert.equal(
+    element.shadowRoot?.querySelector("p")?.textContent,
+    "answer:42",
+  );
+
+  const updatedValues = new Map([["answer", 84]]);
+  const updatedSelected = new Set(["second"]);
+  const updatedFormatter = (value: number) => `updated:${value}`;
+
+  root.render(
+    <x-object-props-test
+      values={updatedValues}
+      selected={updatedSelected}
+      formatter={updatedFormatter}
+    />,
+  );
+
+  assert.equal(receivedValues, updatedValues);
+  assert.equal(receivedSelected, updatedSelected);
+  assert.equal(receivedFormatter, updatedFormatter);
+  assert.equal(
+    element.shadowRoot?.querySelector("p")?.textContent,
+    "updated:84",
+  );
+
+  root.render(
+    <x-object-props-test
+      selected={updatedSelected}
+      formatter={updatedFormatter}
+    />,
+  );
+  assert.equal(receivedValues, undefined);
+
+  host.remove();
 });

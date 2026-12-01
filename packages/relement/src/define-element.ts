@@ -2,6 +2,7 @@ import { HookRuntime } from "./hooks/runtime.js";
 import { reconcileChildren } from "./core/renderer.js";
 import type { VNodeChild } from "./core/vdom.js";
 import type { ComponentRender } from "./types.js";
+import { definedElementPropReceivers } from "./core/defined-element-props.js";
 
 type DefinedElementProps<TProps extends object> = Omit<TProps, "children"> & {
   children: VNodeChild;
@@ -20,6 +21,7 @@ export function defineElement<TProps extends object>(
     #shadowRoot = this.attachShadow({ mode: "open" });
     #styleElement = document.createElement("style");
     #childrenSlot = document.createElement("slot");
+    #jsxProps: Readonly<Record<string, unknown>> = {};
 
     constructor() {
       super();
@@ -27,6 +29,13 @@ export function defineElement<TProps extends object>(
         () => this.update(),
         () => this.isConnected,
       );
+      definedElementPropReceivers.set(this, {
+        observedAttributes: new Set(attributes),
+        setProps: (props) => {
+          this.#jsxProps = props;
+          if (this.isConnected) this.update();
+        },
+      });
     }
 
     static get observedAttributes(): string[] {
@@ -38,13 +47,14 @@ export function defineElement<TProps extends object>(
     }
 
     private readProps(): DefinedElementProps<TProps> {
-      const props: Record<string, unknown> = {
-        children: this.#childrenSlot,
-      };
+      const props: Record<string, unknown> = {};
 
       for (const attribute of attributes) {
         props[attribute] = this.getAttribute(attribute);
       }
+
+      Object.assign(props, this.#jsxProps);
+      props.children = this.#childrenSlot;
 
       return props as DefinedElementProps<TProps>;
     }
