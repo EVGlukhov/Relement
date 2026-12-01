@@ -1,11 +1,17 @@
 import { HookRuntime } from "./hooks/runtime.js";
 import { reconcileChildren } from "./core/renderer.js";
-import { ComponentProps, ComponentRender } from "./types.js";
+import type { VNodeChild } from "./core/vdom.js";
+import type { ComponentRender } from "./types.js";
+
+type DefinedElementProps<TProps extends object> = Omit<TProps, "children"> & {
+  children: VNodeChild;
+};
 
 export function defineElement<TProps extends object>(
   name: string,
-  render: ComponentRender<TProps>,
-  observedAttributes: readonly (keyof TProps & string)[] = [],
+  render: ComponentRender<DefinedElementProps<TProps>>,
+  observedAttributes: readonly (Exclude<keyof TProps, "children"> &
+    string)[] = [],
 ): void {
   const attributes = [...observedAttributes];
 
@@ -13,6 +19,7 @@ export function defineElement<TProps extends object>(
     #hooks: HookRuntime;
     #shadowRoot = this.attachShadow({ mode: "open" });
     #styleElement = document.createElement("style");
+    #childrenSlot = document.createElement("slot");
 
     constructor() {
       super();
@@ -30,14 +37,16 @@ export function defineElement<TProps extends object>(
       this.update();
     }
 
-    private readProps(): TProps {
-      const props: ComponentProps = {};
+    private readProps(): DefinedElementProps<TProps> {
+      const props: Record<string, unknown> = {
+        children: this.#childrenSlot,
+      };
 
       for (const attribute of attributes) {
         props[attribute] = this.getAttribute(attribute);
       }
 
-      return props as unknown as TProps;
+      return props as DefinedElementProps<TProps>;
     }
 
     connectedCallback(): void {

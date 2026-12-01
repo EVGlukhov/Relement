@@ -12,29 +12,39 @@
   - Add tests for successful and invalid submissions, async pending state,
     native validation behavior, live validation, and multiple errors per field.
 
+- [x] **Support `children` in `defineElement`**
+  - Pass a native default-slot placeholder as `children` to the render callback.
+  - Keep light-DOM nodes in place so the browser handles slot projection and
+    subsequent child changes; keep named slots explicit.
+  - Add type, rendering, browser projection, and documentation coverage.
+
 - [ ] **Add prioritized and interruptible rendering**
-  - Start with a priority queue that processes urgent updates first and can
-    discard obsolete pending render attempts; preserve queued state updates and
-    do not interrupt a render already in progress in this phase.
-  - Queue state updates and render them against work-in-progress hook state
-    without mutating the currently committed state.
-  - Separate rendering from DOM commit so incomplete or canceled work can be
-    discarded and only a completed render is committed.
-  - Split rendering into resumable work units that yield to the browser and
-    check for newer urgent updates before continuing.
-  - Add tests for priority ordering, superseded and canceled work, state
-    rebasing, and ensuring canceled renders do not mutate the DOM or run effects.
-  - Build `useTransition` on top of the scheduler and document its guarantees
-    and limitations.
+  - [x] Process urgent updates before transition work; preserve queued state
+    updates and let newer work supersede pending transition renders.
+  - [x] Render against work-in-progress hook state, then commit state and DOM
+    only after successful preparation.
+  - [x] Split transition rendering into resumable work units that yield to the
+    browser and check for urgent updates before continuing.
+  - [x] Test priority ordering, state rebasing, urgent work between slices, and
+    transactional behavior when rendering fails.
+  - [ ] Add focused coverage that canceled transition work does not run effects.
+  - [x] Build `useTransition` on the scheduler and document its guarantees and
+    limitations.
 
 - [ ] **Add a declarative `ViewTransition` component**
-  - Start with enter and exit animations for conditionally rendered content.
-  - Expand to use the browser View Transition API for updates and shared-element
-    transitions.
-  - Respect `prefers-reduced-motion`, handle unsupported browsers, and clean up
-    correctly if a transition is interrupted or its parent is disconnected.
-  - Add tests for enter, exit, updates, interrupted transitions, and reduced
-    motion.
+  - Integrate the browser View Transition API with the renderer's DOM commit;
+    do not wrap only the state setter.
+  - Start with an opt-in named boundary whose updates are animated when caused
+    by `startTransition` or `useTransition`; urgent updates remain immediate.
+  - Handle unsupported browsers, overlapping or interrupted transitions, and
+    `prefers-reduced-motion`; add browser tests for commits and fallbacks.
+  - Add an `Activity` boundary in a later phase to hide UI while preserving its
+    DOM and state, pausing effects while hidden and resuming them when visible.
+    Connect visibility changes inside a transition to ViewTransition enter/exit
+    animations; defer background pre-rendering.
+  - Use the transition system with Portal target changes to animate moving UI
+    between caller-selected targets while preserving component state. Drag and
+    drop interaction is a separate follow-up, not part of the core API.
 
 - [ ] **Support same-page anchor navigation across Shadow DOM**
   - Allow ordinary links such as `<a href="#demo">` to find and scroll to an

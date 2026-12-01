@@ -539,20 +539,26 @@ registerGlobalStyles(
     group: "Browser platform",
     title: "Native Custom Elements",
     lead:
-      "Use defineElement when a public HTML tag is useful. Observed attributes arrive as strings or null; parse values explicitly when needed.",
+      "Use defineElement when a public HTML tag is useful. Observed attributes arrive as strings or null; children are projected through the native default slot.",
     example: String.raw`import { defineElement } from "@jgluhov/relement";
 
-defineElement(
+defineElement<{ name: string | null }>(
   "x-greeting",
-  ({ name }: { name: string | null }) => {
-    const paragraph = document.createElement("p");
-    paragraph.textContent = "Hello, " + (name ?? "there");
-    return paragraph;
-  },
+  ({ name, children }) => (
+    <article>
+      <h2>Hello, {name ?? "there"}</h2>
+      <div>{children}</div>
+    </article>
+  ),
   ["name"],
-);`,
+);
+
+<x-greeting name="Ada">
+  <strong>Welcome to Relement</strong>
+</x-greeting>`,
     notes: [
       "The registered element uses an open Shadow Root and supports Relement hooks inside its render callback.",
+      "children is a native <slot> placeholder; the browser keeps light-DOM children in place and updates their distribution automatically. Use named <slot> elements explicitly when needed.",
     ],
   },
   {
