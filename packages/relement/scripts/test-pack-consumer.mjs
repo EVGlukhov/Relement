@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -49,9 +50,7 @@ try {
       ["pack", "--json", "--pack-destination", temporaryDirectory],
       { cwd: directory, encoding: "utf8" },
     );
-    const packedFiles = JSON.parse(packOutput)[0].files.map(
-      ({ path }) => path,
-    );
+    const packedFiles = JSON.parse(packOutput)[0].files.map(({ path }) => path);
     assert.ok(
       packedFiles.includes("README.md"),
       `${packageName} tarball must include README.md`,
@@ -78,25 +77,54 @@ try {
     { cwd: temporaryDirectory, stdio: "inherit" },
   );
 
-  execFileSync(join(temporaryDirectory, "node_modules", ".bin", "relement"), [
-    "--help",
-  ], {
-    cwd: temporaryDirectory,
-    stdio: "inherit",
-  });
+  execFileSync(
+    join(temporaryDirectory, "node_modules", ".bin", "relement"),
+    ["--help"],
+    {
+      cwd: temporaryDirectory,
+      stdio: "inherit",
+    },
+  );
   execFileSync(
     join(temporaryDirectory, "node_modules", ".bin", "relement"),
     ["create", "generated-app"],
     { cwd: temporaryDirectory, stdio: "inherit" },
   );
-  assert.ok(existsSync(join(temporaryDirectory, "generated-app", ".gitignore")));
-  assert.ok(existsSync(join(temporaryDirectory, "generated-app", "README.md")));
-  assert.ok(existsSync(join(temporaryDirectory, "generated-app", ".env.example")));
+  const generatedApp = join(temporaryDirectory, "generated-app");
+  const entryPath = join(generatedApp, "src", "main.tsx");
+  writeFileSync(
+    join(generatedApp, ".env"),
+    "RELEMENT_TEST_PUBLIC=visible-in-client\nPRIVATE_TEST_SECRET=must-not-be-bundled\n",
+  );
+  writeFileSync(
+    entryPath,
+    `${readFileSync(entryPath, "utf8")}\nconsole.log(import.meta.env.RELEMENT_TEST_PUBLIC, import.meta.env.PRIVATE_TEST_SECRET);\n`,
+  );
+  const configPath = join(generatedApp, "relement.config.js");
+  const configSource = readFileSync(configPath, "utf8");
+
+  assert.ok(configSource.includes('base: "/",'));
+  writeFileSync(
+    configPath,
+    configSource.replace('base: "/",', 'base: "/app/",'),
+  );
   assert.ok(
-    existsSync(join(temporaryDirectory, "generated-app", "public", "favicon.svg")),
+    existsSync(join(temporaryDirectory, "generated-app", ".gitignore")),
+  );
+  assert.ok(existsSync(join(temporaryDirectory, "generated-app", "README.md")));
+  assert.ok(
+    existsSync(join(temporaryDirectory, "generated-app", ".env.example")),
+  );
+  assert.ok(
+    existsSync(
+      join(temporaryDirectory, "generated-app", "public", "favicon.svg"),
+    ),
   );
   assert.match(
-    readFileSync(join(temporaryDirectory, "generated-app", "README.md"), "utf8"),
+    readFileSync(
+      join(temporaryDirectory, "generated-app", "README.md"),
+      "utf8",
+    ),
     /^# generated-app/m,
   );
   execFileSync(
@@ -104,8 +132,23 @@ try {
     ["build"],
     { cwd: join(temporaryDirectory, "generated-app"), stdio: "inherit" },
   );
-  assert.ok(
-    existsSync(join(temporaryDirectory, "generated-app", "dist", "favicon.svg")),
+  const buildDirectory = join(temporaryDirectory, "generated-app", "dist");
+  const generatedHtml = readFileSync(
+    join(buildDirectory, "index.html"),
+    "utf8",
+  );
+  assert.ok(existsSync(join(buildDirectory, "assets", "main.js")));
+  assert.ok(existsSync(join(buildDirectory, "assets", "main.css")));
+  const mainBundle = readFileSync(
+    join(buildDirectory, "assets", "main.js"),
+    "utf8",
+  );
+  assert.ok(mainBundle.includes("border-radius:18px"));
+  assert.ok(mainBundle.includes("visible-in-client"));
+  assert.ok(!mainBundle.includes("must-not-be-bundled"));
+  assert.match(
+    generatedHtml,
+    /<script type="module" src="\/app\/assets\/main\.js"><\/script>/,
   );
   cpSync(
     join(packageDirectory, "fixtures", "consumer-smoke.tsx"),

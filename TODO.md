@@ -18,6 +18,32 @@
     subsequent child changes; keep named slots explicit.
   - Add type, rendering, browser projection, and documentation coverage.
 
+- [ ] **Migrate the Relement CLI to Vite**
+  - Keep the existing `relement dev`, `relement build`, and `relement preview`
+    commands and `relement.config.js` interface.
+  - Record and test the current CLI behavior before replacing its build and
+    server implementation: TSX/JSX, `public/`, `base`, `RELEMENT_` environment
+    variables, production output, and preview.
+  - Add Vite as a CLI runtime dependency without removing the current
+    esbuild-based implementation; retain the old path until Vite behavior is
+    verified.
+  - Route the existing CLI commands through Vite while preserving project
+    configuration and build output expectations.
+  - Configure Vite's JSX runtime for Relement and preserve the `RELEMENT_`
+    client environment prefix; use Vite for its built-in asset, public
+    directory, base-path, dev-server, build, and preview behavior.
+  - Implement Relement CSS Modules integration so module styles are registered
+    with the runtime and applied inside component Shadow Roots.
+  - Migrate the generated project template to Vite while retaining its current
+    scripts, `public/` assets, favicon, and `.env.example`.
+  - Start with reliable full-page reloads for source changes; treat
+    state-preserving component HMR as a later improvement.
+  - Add tests for dev serving/reload, production assets and CSS Modules,
+    environment filtering, base paths, and preview behavior before removing the
+    legacy implementation.
+  - Consider extracting the Relement Vite integration into a separately
+    consumable public Vite plugin after the CLI migration is stable.
+
 - [ ] **Pass arbitrary JSX props to `defineElement`**
   - Keep the public JSX syntax unchanged while preserving object and function
     values, including Map and Set, instead of coercing them to strings.
