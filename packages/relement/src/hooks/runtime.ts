@@ -4,15 +4,10 @@ import type {
   HookContext,
   HookSlot,
   MemoSlot,
-  Hooks,
   RefSlot,
   StateSlot,
   PendingStateUpdates,
 } from "./types.js";
-import { createUseRef } from "./use-ref.js";
-import { createUseState } from "./use-state.js";
-import { createUseEffect, createUseLayoutEffect } from "./use-effect.js";
-import { createUseMemo } from "./use-memo.js";
 import { UpdatePriority, updateScheduler } from "../core/scheduler.js";
 import {
   getCurrentUpdatePriority,
@@ -41,14 +36,14 @@ type StateDraft = {
 
 export class HookRuntime implements HookContext {
   #slots: HookSlot[] = [];
+  #hasStateSlots = false;
   #hookIndex = 0;
   #expectedHookCount: number | undefined;
   #requestUpdate: () => void;
   #isConnected: () => boolean;
-  #pendingEffects = new Set<EffectSlot>();
-  #pendingLayoutEffects = new Set<EffectSlot>();
+  #pendingEffects: Set<EffectSlot> | undefined;
+  #pendingLayoutEffects: Set<EffectSlot> | undefined;
   #committingEffects = false;
-  #hooks: Hooks;
   #passiveEffectsScheduled = false;
   #scheduledPriority: UpdatePriority | undefined;
   #runScheduledUpdate: () => void;
@@ -67,13 +62,6 @@ export class HookRuntime implements HookContext {
       }
     };
 
-    this.#hooks = {
-      useState: createUseState(this),
-      useEffect: createUseEffect(this),
-      useLayoutEffect: createUseLayoutEffect(this),
-      useRef: createUseRef(this),
-      useMemo: createUseMemo(this),
-    };
   }
 
   nextStateSlot(initialValue: unknown): StateSlot {
@@ -88,6 +76,7 @@ export class HookRuntime implements HookContext {
         pendingUpdates: [],
       };
       this.#slots[index] = slot;
+      this.#hasStateSlots = true;
       return slot;
     }
 
@@ -173,10 +162,12 @@ export class HookRuntime implements HookContext {
   }
 
   enqueueEffect(slot: EffectSlot): void {
+    this.#pendingEffects ??= new Set();
     this.#pendingEffects.add(slot);
   }
 
   enqueueLayoutEffect(slot: EffectSlot): void {
+    this.#pendingLayoutEffects ??= new Set();
     this.#pendingLayoutEffects.add(slot);
   }
 
@@ -280,9 +271,11 @@ export class HookRuntime implements HookContext {
     this.abortStateUpdates();
 
     try {
-      this.#stateDraft = this.#createStateDraft(getCurrentUpdatePriority());
+      this.#stateDraft = this.#hasStateSlots
+        ? this.#createStateDraft(getCurrentUpdatePriority())
+        : undefined;
 
-      const view = withActiveHooks(this.#hooks, render);
+      const view = withActiveHooks(this, render);
       const hookCount = this.#hookIndex;
 
       if (
@@ -309,7 +302,7 @@ export class HookRuntime implements HookContext {
     this.#committingEffects = true;
 
     try {
-      while (this.#pendingLayoutEffects.size > 0) {
+      while (this.#pendingLayoutEffects?.size) {
         const pending = [...this.#pendingLayoutEffects];
         this.#pendingLayoutEffects.clear();
 
@@ -324,7 +317,7 @@ export class HookRuntime implements HookContext {
   }
 
   #schedulePassiveEffects(): void {
-    if (this.#passiveEffectsScheduled || this.#pendingEffects.size === 0) {
+    if (this.#passiveEffectsScheduled || !this.#pendingEffects?.size) {
       return;
     }
 
@@ -333,8 +326,8 @@ export class HookRuntime implements HookContext {
     scheduleAfterPaint(() => {
       this.#passiveEffectsScheduled = false;
 
-      const pending = [...this.#pendingEffects];
-      this.#pendingEffects.clear();
+      const pending = [...(this.#pendingEffects ?? [])];
+      this.#pendingEffects?.clear();
 
       try {
         for (const slot of pending) {
@@ -371,8 +364,8 @@ export class HookRuntime implements HookContext {
     updateScheduler.cancel(this.#runScheduledUpdate);
     this.#scheduledPriority = undefined;
     this.abortStateUpdates();
-    this.#pendingEffects.clear();
-    this.#pendingLayoutEffects.clear();
+    this.#pendingEffects?.clear();
+    this.#pendingLayoutEffects?.clear();
 
     for (const slot of this.#slots) {
       if (

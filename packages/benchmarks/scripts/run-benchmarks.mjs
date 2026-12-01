@@ -428,22 +428,23 @@ async function collectRelementMemoComparison(page, browser, baseUrl) {
 
 async function collectRelementRowCreationComparison(page, baseUrl) {
   const variants = {
-    functionComponent: "?rowComponent=true",
-    inlineVNode: "?rowComponent=false",
+    functionComponentWithoutHooks: "?rowComponent=true&memo=false",
+    functionComponentWithUseState: "?rowComponent=true&memo=false&rowHook=state",
+    inlineVNode: "?rowComponent=false&memo=false",
   };
   const values = Object.fromEntries(
     Object.keys(variants).map((variant) => [variant, []]),
   );
+  const variantNames = Object.keys(variants);
 
   for (
     let iteration = 0;
     iteration < warmupIterations + measuredIterations;
     iteration += 1
   ) {
-    const order =
-      iteration % 2 === 0
-        ? ["functionComponent", "inlineVNode"]
-        : ["inlineVNode", "functionComponent"];
+    const order = variantNames.map(
+      (_, index) => variantNames[(index + iteration) % variantNames.length],
+    );
 
     for (const variant of order) {
       await waitForApp(page, "relement", baseUrl, variants[variant]);
@@ -464,8 +465,14 @@ async function collectRelementRowCreationComparison(page, baseUrl) {
 
   return {
     sameProductionBuild: true,
-    order: "alternating variants per iteration",
-    functionComponent: summarize(values.functionComponent),
+    order: "rotating variants per iteration",
+    hook: "useState(false) in each row component",
+    functionComponentWithoutHooks: summarize(
+      values.functionComponentWithoutHooks,
+    ),
+    functionComponentWithUseState: summarize(
+      values.functionComponentWithUseState,
+    ),
     inlineVNode: summarize(values.inlineVNode),
   };
 }

@@ -45,13 +45,34 @@ function Row({ row, selected, onSelect }: RowProps) {
   );
 }
 
+function RowWithStateHook({ row, selected, onSelect }: RowProps) {
+  const [localSelected] = useState(false);
+
+  return (
+    <tr
+      className={selected || localSelected ? "selected" : ""}
+      data-row-id={row.id}
+      data-label={row.label}
+    >
+      <td>{row.id}</td>
+      <td>{row.label}</td>
+      <td>
+        <button onClick={() => onSelect(row.id)}>Select</button>
+      </td>
+    </tr>
+  );
+}
+
 const MemoizedRow = memo(Row);
+const rowParameters = new URLSearchParams(window.location.search);
 const RowComponent =
-  new URLSearchParams(window.location.search).get("memo") === "false"
-    ? Row
-    : MemoizedRow;
+  rowParameters.get("rowHook") === "state"
+    ? RowWithStateHook
+    : rowParameters.get("memo") === "false"
+      ? Row
+      : MemoizedRow;
 const renderRowsAsComponents =
-  new URLSearchParams(window.location.search).get("rowComponent") !== "false";
+  rowParameters.get("rowComponent") !== "false";
 
 function BenchmarkApp() {
   const [rows, setRows] = useState<BenchmarkRow[]>([]);

@@ -183,6 +183,51 @@ test("preserves keyed component state when siblings reorder", async () => {
   );
 });
 
+test("preserves keyed component state when appending a sibling", async () => {
+  function KeyedCounter({ id }: { id: string }) {
+    const [count, setCount] = useState(0);
+
+    return (
+      <button data-counter={id} onClick={() => setCount((value) => value + 1)}>
+        {id}: {count}
+      </button>
+    );
+  }
+
+  function KeyedCountersApp() {
+    const [ids, setIds] = useState(["a"]);
+
+    return (
+      <main>
+        <button onClick={() => setIds((current) => [...current, "b"])}>
+          Append
+        </button>
+        {ids.map((id) => (
+          <KeyedCounter key={id} id={id} />
+        ))}
+      </main>
+    );
+  }
+
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  createRoot(host).render(<KeyedCountersApp />);
+
+  queryDeep<HTMLButtonElement>(host, '[data-counter="a"]')?.click();
+  await flushUpdates();
+  queryDeep<HTMLButtonElement>(host, "main > button")?.click();
+  await flushUpdates();
+
+  assert.equal(
+    queryDeep<HTMLButtonElement>(host, '[data-counter="a"]')?.textContent,
+    "a: 1",
+  );
+  assert.equal(
+    queryDeep<HTMLButtonElement>(host, '[data-counter="b"]')?.textContent,
+    "b: 0",
+  );
+});
+
 test("tracks pending state and result for an async form action", async () => {
   let resolveAction: ((value: string) => void) | undefined;
   const actionResult = new Promise<string>((resolve) => {

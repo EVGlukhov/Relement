@@ -86,6 +86,24 @@ test("throws when the hook count changes between renders", () => {
   assert.throws(() => runtime.render(render), /number of hooks changed/);
 });
 
+test("keeps hook count validation after a hookless initial render", () => {
+  const runtime = new HookRuntime(noop, () => true);
+  let addStateHook = false;
+  const render = (): HTMLElement => {
+    if (addStateHook) {
+      useState(false);
+    }
+
+    return document.createElement("span");
+  };
+
+  runtime.render(render);
+  runtime.commitStateUpdates();
+  addStateHook = true;
+
+  assert.throws(() => runtime.render(render), /number of hooks changed/);
+});
+
 test("runs effects when dependencies change and cleans up on disconnect", async () => {
   const events: string[] = [];
   let setCount: (value: number) => void = noop;

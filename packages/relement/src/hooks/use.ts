@@ -1,4 +1,4 @@
-import { getActiveHooks } from "./dispatcher.js";
+import { getActiveHookContext } from "./dispatcher.js";
 
 type PromiseState<T> =
   | { status: "pending"; promise: Promise<T> }
@@ -8,7 +8,7 @@ type PromiseState<T> =
 const promiseStates = new WeakMap<object, PromiseState<unknown>>();
 
 export function use<T>(promiseLike: PromiseLike<T>): T {
-  getActiveHooks();
+  getActiveHookContext();
 
   let state = promiseStates.get(promiseLike) as PromiseState<T> | undefined;
 

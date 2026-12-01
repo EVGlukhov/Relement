@@ -1043,17 +1043,10 @@ function* prepareChildren(
 
   const previousUnits = getChildUnits(parent, range);
   let keyedPreviousUnits: Map<VNodeKey, ChildUnit> | undefined;
-  for (const unit of previousUnits) {
-    const key = unit.key;
-    if (key === undefined) continue;
-
-    keyedPreviousUnits ??= new Map();
-    if (!keyedPreviousUnits.has(key)) keyedPreviousUnits.set(key, unit);
-  }
-
   const previousNodes = previousUnits.flatMap((unit) => unit.nodes);
   const previousNodeSet = new Set(previousNodes);
-  const usedUnits = new Set<ChildUnit>();
+  let usedUnits: Set<ChildUnit> | undefined;
+  let matchedPrefixLength = 0;
   let keys: Set<VNodeKey> | undefined;
 
   for (const child of nextChildren) {
@@ -1074,17 +1067,58 @@ function* prepareChildren(
   for (let index = 0; index < nextChildren.length; index += 1) {
     const child = nextChildren[index];
     const key = getChildKey(child);
+    const positionalUnit = previousUnits[index];
+    let current: ChildUnit | undefined;
 
-    const current =
-      key === undefined
-        ? previousUnits[index] &&
-          !usedUnits.has(previousUnits[index]) &&
-          previousUnits[index].key === undefined
-          ? previousUnits[index]
-          : undefined
-        : keyedPreviousUnits?.get(key);
+    if (positionalUnit) {
+      if (
+        positionalUnit.key === key &&
+        !usedUnits?.has(positionalUnit)
+      ) {
+        current = positionalUnit;
+        if (!usedUnits) matchedPrefixLength += 1;
+      } else if (!usedUnits) {
+        usedUnits = new Set();
+        for (
+          let prefixIndex = 0;
+          prefixIndex < matchedPrefixLength;
+          prefixIndex += 1
+        ) {
+          const prefixUnit = previousUnits[prefixIndex];
+          if (prefixUnit) usedUnits.add(prefixUnit);
+        }
+      }
 
-    if (current) usedUnits.add(current);
+      if (!current && key !== undefined) {
+        if (!keyedPreviousUnits) {
+          keyedPreviousUnits = new Map();
+          for (
+            let unitIndex = matchedPrefixLength;
+            unitIndex < previousUnits.length;
+            unitIndex += 1
+          ) {
+            const unit = previousUnits[unitIndex];
+            if (!unit) continue;
+
+            if (
+              unit.key !== undefined &&
+              !keyedPreviousUnits.has(unit.key)
+            ) {
+              keyedPreviousUnits.set(unit.key, unit);
+            }
+          }
+        }
+
+        const keyedUnit = keyedPreviousUnits.get(key);
+        if (keyedUnit && !usedUnits?.has(keyedUnit)) {
+          current = keyedUnit;
+        }
+      }
+    }
+
+    if (current && usedUnits) {
+      usedUnits.add(current);
+    }
 
     const next = yield* reconcileChild(
       current,
@@ -1248,7 +1282,7 @@ class VDOMComponentInstance implements FunctionComponentInstance {
   #suspenseBoundary: SuspenseBoundary | undefined;
   #parentErrorBoundary: ErrorBoundaryContext | undefined;
   #errorBoundary: ErrorBoundaryContext | undefined;
-  #pendingPromises = new Set<PromiseLike<unknown>>();
+  #pendingPromises: Set<PromiseLike<unknown>> | undefined;
   #showFallback = false;
   #capturedError: unknown;
   #hasCapturedError = false;
@@ -1445,8 +1479,9 @@ class VDOMComponentInstance implements FunctionComponentInstance {
   }
 
   private suspend(promise: PromiseLike<unknown>): void {
-    if (this.#pendingPromises.has(promise)) return;
+    if (this.#pendingPromises?.has(promise)) return;
 
+    this.#pendingPromises ??= new Set();
     this.#pendingPromises.add(promise);
     this.#showFallback = true;
 
@@ -1461,8 +1496,8 @@ class VDOMComponentInstance implements FunctionComponentInstance {
   }
 
   private retry(promise: PromiseLike<unknown>): void {
-    this.#pendingPromises.delete(promise);
-    if (this.#pendingPromises.size > 0) return;
+    this.#pendingPromises?.delete(promise);
+    if (this.#pendingPromises?.size) return;
 
     this.#showFallback = false;
     if (this.start.isConnected) this.update();

@@ -1,24 +1,27 @@
-import type { Hooks } from "./types.js";
+import type { HookContext } from "./types.js";
 
-let activeHooks: Hooks | undefined;
+let activeHookContext: HookContext | undefined;
 
-export function getActiveHooks(): Hooks {
-  if (!activeHooks) {
+export function getActiveHookContext(): HookContext {
+  if (!activeHookContext) {
     throw new Error(
       "Hooks can only be called while rendering a Relement element.",
     );
   }
 
-  return activeHooks;
+  return activeHookContext;
 }
 
-export function withActiveHooks<T>(hooks: Hooks, render: () => T): T {
-  const previousHooks = activeHooks;
-  activeHooks = hooks;
+export function withActiveHooks<T>(
+  context: HookContext,
+  render: () => T,
+): T {
+  const previousContext = activeHookContext;
+  activeHookContext = context;
 
   try {
     return render();
   } finally {
-    activeHooks = previousHooks;
+    activeHookContext = previousContext;
   }
 }
