@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import {
   cpSync,
   existsSync,
@@ -11,6 +10,8 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { execFileSync, spawn } from "node:child_process";
+import { createServer } from "node:net";
 
 const packageDirectory = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repositoryDirectory = resolve(packageDirectory, "../..");
@@ -40,6 +41,26 @@ const typeScriptCompiler = resolve(
   "tsc",
 );
 
+/** @returns {Promise<number>} */
+function findAvailablePort() {
+  return new Promise((resolvePort, rejectPort) => {
+    const server = createServer();
+    server.once("error", rejectPort);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      if (!address || typeof address === "string") {
+        rejectPort(new Error("Could not determine an available port"));
+        return;
+      }
+
+      server.close((error) => {
+        if (error) rejectPort(error);
+        else resolvePort(address.port);
+      });
+    });
+  });
+}
+
 try {
   for (const [directory, packageName] of [
     [packageDirectory, packageManifest.name],
@@ -50,7 +71,9 @@ try {
       ["pack", "--json", "--pack-destination", temporaryDirectory],
       { cwd: directory, encoding: "utf8" },
     );
-    const packedFiles = JSON.parse(packOutput)[0].files.map(({ path }) => path);
+    /** @type {{ files: Array<{ path: string }> }[]} */
+    const packedResults = JSON.parse(packOutput);
+    const packedFiles = packedResults[0].files.map(({ path }) => path);
     assert.ok(
       packedFiles.includes("README.md"),
       `${packageName} tarball must include README.md`,
@@ -150,6 +173,88 @@ try {
     generatedHtml,
     /<script type="module" src="\/app\/assets\/main\.js"><\/script>/,
   );
+  writeFileSync(configPath, configSource);
+  execFileSync(
+    join(temporaryDirectory, "node_modules", ".bin", "relement"),
+    ["build"],
+    { cwd: generatedApp, stdio: "inherit" },
+  );
+  const relementBin = join(
+    temporaryDirectory,
+    "node_modules",
+    ".bin",
+    "relement",
+  );
+  const previewProcess = spawn(relementBin, ["preview"], {
+    cwd: generatedApp,
+    stdio: "ignore",
+  });
+  const previewExit = new Promise((resolveExit) => {
+    previewProcess.once("exit", resolveExit);
+  });
+  try {
+    let response;
+    const deadline = Date.now() + 10_000;
+
+    while (Date.now() < deadline) {
+      if (previewProcess.exitCode !== null) break;
+
+      response = await fetch("http://127.0.0.1:4173").catch(() => undefined);
+      if (response?.ok) break;
+
+      await new Promise((resolveDelay) => setTimeout(resolveDelay, 100));
+    }
+
+    assert.equal(response?.status, 200);
+    assert.match(await response.text(), /src="\/assets\/main\.js"/);
+  } finally {
+    if (previewProcess.exitCode === null) {
+      previewProcess.kill("SIGTERM");
+    }
+    await previewExit;
+  }
+  const devPort = await findAvailablePort();
+  writeFileSync(
+    configPath,
+    configSource.replace("port: 3000,", `port: ${devPort},`),
+  );
+  const devProcess = spawn(relementBin, ["dev"], {
+    cwd: generatedApp,
+    stdio: "ignore",
+  });
+  const devExit = new Promise((resolveExit) => {
+    devProcess.once("exit", resolveExit);
+  });
+
+  try {
+    let response;
+    const deadline = Date.now() + 10_000;
+
+    while (Date.now() < deadline) {
+      if (devProcess.exitCode !== null) break;
+
+      response = await fetch(`http://127.0.0.1:${devPort}/`).catch(
+        () => undefined,
+      );
+      if (response?.ok) break;
+
+      await new Promise((resolveDelay) => setTimeout(resolveDelay, 100));
+    }
+
+    assert.equal(response?.status, 200);
+    assert.ok((await response.text()).includes('id="root"'));
+
+    const assetResponse = await fetch(
+      `http://127.0.0.1:${devPort}/assets/main.js`,
+    );
+    assert.equal(assetResponse.status, 200);
+  } finally {
+    if (devProcess.exitCode === null) {
+      devProcess.kill("SIGTERM");
+    }
+    await devExit;
+  }
+
   cpSync(
     join(packageDirectory, "fixtures", "consumer-smoke.tsx"),
     consumerPath,

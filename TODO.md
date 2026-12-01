@@ -44,6 +44,14 @@
   - Consider extracting the Relement Vite integration into a separately
     consumable public Vite plugin after the CLI migration is stable.
 
+- [ ] **Add a Relement devtools indicator**
+  - After the Vite CLI migration is stable, inject a development-only button
+    near the bottom of the page that opens a Relement menu.
+  - Implement the overlay through the Relement Vite plugin and ensure it is
+    excluded from production builds.
+  - Define the menu contents, interactions, and accessibility behavior before
+    implementation.
+
 - [ ] **Pass arbitrary JSX props to `defineElement`**
   - Keep the public JSX syntax unchanged while preserving object and function
     values, including Map and Set, instead of coercing them to strings.
