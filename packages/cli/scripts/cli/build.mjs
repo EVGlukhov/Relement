@@ -10,7 +10,6 @@ export async function runBuild(projectRoot, { mode = "production" } = {}) {
 
   await viteBuild({
     configFile: resolve(root, "vite.config.js"),
-    root,
     mode,
   });
 }

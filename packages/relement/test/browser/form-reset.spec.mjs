@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
 
 test("form.reset restores multiple select defaults", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/test/browser/index.html");
 
   const selectedValues = await page.evaluate(async () => {
-    const indexUrl = new URL("/src/index.js", window.location.origin).href;
+    const indexUrl = new URL("/src/index.ts", window.location.origin).href;
     const jsxRuntimeUrl = new URL(
-      "/src/jsx/jsx-runtime.js",
+      "/src/jsx/jsx-runtime.ts",
       window.location.origin,
     ).href;
 
@@ -54,12 +54,12 @@ test("form.reset restores multiple select defaults", async ({ page }) => {
 });
 
 test("rejects non-empty values for file inputs", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/test/browser/index.html");
 
   const errorNames = await page.evaluate(async () => {
-    const indexUrl = new URL("/src/index.js", window.location.origin).href;
+    const indexUrl = new URL("/src/index.ts", window.location.origin).href;
     const jsxRuntimeUrl = new URL(
-      "/src/jsx/jsx-runtime.js",
+      "/src/jsx/jsx-runtime.ts",
       window.location.origin,
     ).href;
 

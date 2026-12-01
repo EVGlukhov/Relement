@@ -1,0 +1,41 @@
+{
+  "name": "@jgluhov/relement-vite",
+  "version": "0.1.2",
+  "description": "Vite plugin for Relement projects.",
+  "license": "ISC",
+  "author": {
+    "name": "Evgeny Glukhov",
+    "url": "https://github.com/EVGlukhov"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "main": "./index.mjs",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.mjs"
+    }
+  },
+  "files": [
+    "index.mjs",
+    "index.d.ts",
+    "README.md"
+  ],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "peerDependencies": {
+    "@jgluhov/relement": "^0.1.2",
+    "vite": "^8.4.0"
+  },
+  "dependencies": {
+    "postcss": "^8.5.33",
+    "postcss-modules": "^9.1.4"
+  }
+}

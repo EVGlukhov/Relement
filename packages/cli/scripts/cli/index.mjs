@@ -1,22 +1,8 @@
-import { resolve } from "node:path";
-import { logSuccess } from "../logger.mjs";
-import { loadConfig } from "../dev-server/load-config.mjs";
 import { runBuild } from "./build.mjs";
 import { runDev } from "./dev.mjs";
 import { createProject } from "./create.mjs";
 import { runPreview } from "./preview.mjs";
 import { printHelp } from "./help.mjs";
-
-/** @param {string} projectRoot */
-async function loadProjectConfig(projectRoot) {
-  return loadConfig(resolve(projectRoot, "relement.config.js"));
-}
-
-async function loadCurrentProject() {
-  const projectRoot = process.cwd();
-  const config = await loadProjectConfig(projectRoot);
-  return { projectRoot, config };
-}
 
 /** @param {string[]} commandArgs */
 export async function runCli(commandArgs) {
@@ -40,8 +26,7 @@ export async function runCli(commandArgs) {
       if (args.length > 0) {
         throw new Error("Usage: relement dev");
       }
-      const { projectRoot, config } = await loadCurrentProject();
-      await runDev(projectRoot, config);
+      await runDev(process.cwd());
       return;
     }
 
@@ -50,7 +35,6 @@ export async function runCli(commandArgs) {
         throw new Error("Usage: relement build");
       }
       await runBuild(process.cwd());
-      logSuccess("Production build complete in dist/.");
       return;
     }
 
@@ -58,8 +42,7 @@ export async function runCli(commandArgs) {
       if (args.length > 0) {
         throw new Error("Usage: relement preview");
       }
-      const { projectRoot, config } = await loadCurrentProject();
-      await runPreview(projectRoot, config);
+      await runPreview(process.cwd());
       return;
     }
 

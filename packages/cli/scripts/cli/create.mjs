@@ -1,11 +1,12 @@
 import { cp, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { logSuccess } from "../logger.mjs";
+import { createLogger } from "vite";
 
 const templateDirectory = fileURLToPath(
   new URL("../../templates/relement/", import.meta.url),
 );
+const logger = createLogger(undefined, { prefix: "relement" });
 
 /** @param {string} projectName */
 export async function createProject(projectName) {
@@ -37,5 +38,5 @@ export async function createProject(projectName) {
     resolve(destination, ".gitignore"),
   );
 
-  logSuccess(`Created project "${projectName}".`);
+  logger.info(`Created project "${projectName}".`);
 }

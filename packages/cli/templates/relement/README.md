@@ -4,7 +4,7 @@ A web application built with [Relement](https://github.com/EVGlukhov/Relement).
 
 ## Getting started
 
-Requires Node.js 22 or later.
+Requires Node.js 22.12 or later.
 
 ```sh
 cp .env.example .env

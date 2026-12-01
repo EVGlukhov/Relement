@@ -3,11 +3,11 @@ import { expect, test } from "@playwright/test";
 test("projects and updates defined element children through a default slot", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/test/browser/index.html");
 
   const result = await page.evaluate(async () => {
-    const indexUrl = new URL("/src/index.js", location.origin).href;
-    const jsxRuntimeUrl = new URL("/src/jsx/jsx-runtime.js", location.origin)
+    const indexUrl = new URL("/src/index.ts", location.origin).href;
+    const jsxRuntimeUrl = new URL("/src/jsx/jsx-runtime.ts", location.origin)
       .href;
 
     /** @type {typeof import("../../src/index.js").defineElement} */

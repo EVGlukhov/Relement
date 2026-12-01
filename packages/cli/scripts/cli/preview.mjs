@@ -1,44 +1,43 @@
 import { access } from "node:fs/promises";
 import { resolve } from "node:path";
-import { logSuccess } from "../logger.mjs";
-import { createHttpServer } from "../dev-server/http-server.mjs";
+import { preview } from "vite";
 
-/**
- * @param {string} projectRoot
- * @param {import("../dev-server/config.js").RelementConfig} config
- */
-export async function runPreview(projectRoot, config) {
+/** @param {string} projectRoot */
+export async function runPreview(projectRoot) {
+  const root = resolve(projectRoot);
+
   try {
-    await access(resolve(projectRoot, "dist/index.html"));
+    await access(resolve(root, "dist/index.html"));
   } catch {
     throw new Error('No production build found. Run "relement build" first.');
   }
 
-  const serverConfig = {
-    ...config,
-    root: ".",
-    html: "dist/index.html",
-  };
-  const { server } = createHttpServer(projectRoot, serverConfig, {
-    hmr: false,
-  });
-  const port = 4173;
-
-  /** @type {Promise<void>} */
-  const listening = new Promise((resolveListen, reject) => {
-    server.once("error", reject);
-    server.listen({ port, host: "127.0.0.1" }, () => resolveListen(undefined));
+  const server = await preview({
+    configFile: resolve(root, "vite.config.js"),
   });
 
-  await listening;
-  logSuccess(`Preview at http://127.0.0.1:${port}${config.base ?? "/"}`);
+  server.printUrls();
 
   /** @type {Promise<void>} */
-  const stopped = new Promise((resolveStop) => {
+  const stopped = new Promise((resolveStop, rejectStop) => {
+    let stopping = false;
+
     const shutdown = () => {
+      if (stopping) return;
+      stopping = true;
+
       process.off("SIGINT", shutdown);
       process.off("SIGTERM", shutdown);
-      server.close(() => resolveStop(undefined));
+
+      if (!server.httpServer.listening) {
+        resolveStop();
+        return;
+      }
+
+      void server.httpServer.close((error) => {
+        if (error) rejectStop(error);
+        else resolveStop();
+      });
     };
 
     process.once("SIGINT", shutdown);

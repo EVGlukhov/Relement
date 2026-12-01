@@ -12,6 +12,12 @@ export function verifyScaffold(fixture) {
       files.includes("README.md"),
       `${packageName} tarball must include README.md`,
     );
+    if (packageName === "@jgluhov/relement-vite") {
+      assert.ok(
+        files.includes("index.d.ts"),
+        "Vite plugin tarball must include its TypeScript declarations",
+      );
+    }
   }
 
   assert.ok(existsSync(join(fixture.generatedApp, ".gitignore")));

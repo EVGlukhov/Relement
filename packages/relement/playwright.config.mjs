@@ -11,8 +11,8 @@ export default defineConfig({
     { name: "webkit", use: { browserName: "webkit" } },
   ],
   webServer: {
-    command: "npm run build && node test/browser/server.mjs",
-    url: "http://127.0.0.1:4173",
+    command: "node test/browser/server.mjs",
+    url: "http://127.0.0.1:4173/test/browser/index.html",
     reuseExistingServer: false,
   },
 });

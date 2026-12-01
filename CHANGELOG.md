@@ -15,10 +15,14 @@
 - Suspense, error boundaries, and portals.
 - Node.js 22 or later for the CLI and build tooling; TypeScript 7.x for TS/JSX projects.
 
-## [0.1.2] - Unreleased
+## [0.1.2] - 2026-12-01
 
 ### Added
 
+- Vite-powered `dev`, `build`, and `preview` commands with standard
+  `vite.config.js` configuration.
+- The standalone `@jgluhov/relement-vite` plugin for JSX, `RELEMENT_`
+  environment variables, and Shadow DOM CSS Modules.
 - Add static public assets, a favicon, and an `.env.example` to generated apps.
 - Copy files from `public/` into production builds.
 

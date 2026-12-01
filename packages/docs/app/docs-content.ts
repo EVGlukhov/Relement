@@ -12,8 +12,7 @@ export const topics: readonly DocTopic[] = [
     id: "overview",
     group: "Start",
     title: "Build interfaces close to the platform.",
-    lead:
-      "Relement is a lightweight TypeScript UI framework built on function components, hooks, native Custom Elements, and Shadow DOM.",
+    lead: "Relement is a lightweight TypeScript UI framework built on function components, hooks, native Custom Elements, and Shadow DOM.",
     notes: [
       "Write function components in TSX with checked component props.",
       "Keep local state with useState, synchronize effects with useEffect, memoize pure calculations with useMemo, and store mutable values with useRef.",
@@ -24,8 +23,7 @@ export const topics: readonly DocTopic[] = [
     id: "quick-start",
     group: "Start",
     title: "Quick start",
-    lead:
-      "Create a starter project with the Relement CLI, install its dependencies, and start the development server.",
+    lead: "Create a starter project with the Relement CLI, install its dependencies, and start the development server.",
     example: String.raw`npx @jgluhov/relement-cli create my-app
 cd my-app
 npm install
@@ -39,8 +37,7 @@ npm run dev`,
     id: "typescript",
     group: "Start",
     title: "Configure TypeScript for TSX",
-    lead:
-      "Relement uses TypeScript's automatic JSX runtime. Configure the runtime once and use JSX without importing a factory in each TSX module.",
+    lead: "Relement uses TypeScript's automatic JSX runtime. Configure the runtime once and use JSX without importing a factory in each TSX module.",
     example: String.raw`{
   "compilerOptions": {
     "jsx": "react-jsx",
@@ -55,8 +52,7 @@ npm run dev`,
     id: "components",
     group: "Build interfaces",
     title: "Function components",
-    lead:
-      "A function component receives one props object and returns a renderable child such as JSX, a fragment, text, a DOM node, or null.",
+    lead: "A function component receives one props object and returns a renderable child such as JSX, a fragment, text, a DOM node, or null.",
     example: String.raw`type GreetingProps = {
   name: string;
 };
@@ -77,8 +73,7 @@ function App() {
     id: "props-children",
     group: "Build interfaces",
     title: "Props and children",
-    lead:
-      "Declare props with a TypeScript type or interface. JSX and createElement() calls check required props and value types.",
+    lead: "Declare props with a TypeScript type or interface. JSX and createElement() calls check required props and value types.",
     example: String.raw`import type { VNodeChild } from "@jgluhov/relement";
 
 type PanelProps = {
@@ -109,8 +104,7 @@ const panel = (
     id: "rendering",
     group: "Build interfaces",
     title: "Rendering and fragments",
-    lead:
-      "createRoot(host).render(child) mounts a renderable child into an existing element. Arrays and fragments are flattened without wrapper elements.",
+    lead: "createRoot(host).render(child) mounts a renderable child into an existing element. Arrays and fragments are flattened without wrapper elements.",
     example: String.raw`import { createRoot } from "@jgluhov/relement";
 
 function Labels() {
@@ -131,8 +125,7 @@ createRoot(host).render(<Labels />);`,
     id: "create-element",
     group: "Build interfaces",
     title: "Create elements without JSX",
-    lead:
-      "createElement(type, props, ...children) constructs a typed VNode directly. Use it when building a tree programmatically or writing without JSX.",
+    lead: "createElement(type, props, ...children) constructs a typed VNode directly. Use it when building a tree programmatically or writing without JSX.",
     example: String.raw`import { createElement } from "@jgluhov/relement";
 
 type BadgeProps = {
@@ -153,8 +146,7 @@ const readyBadge = createElement(Badge, { label: "Ready" });`,
     id: "state",
     group: "Build interfaces",
     title: "State with useState",
-    lead:
-      "useState(initialValue) returns the current value and a setter. Pass a value or an updater function based on the previous state.",
+    lead: "useState(initialValue) returns the current value and a setter. Pass a value or an updater function based on the previous state.",
     example: String.raw`import { useState } from "@jgluhov/relement";
 
 function Counter() {
@@ -174,8 +166,7 @@ function Counter() {
     id: "transitions",
     group: "Build interfaces",
     title: "Non-urgent updates",
-    lead:
-      "Use transitions for updates that may render in the background while keeping urgent interactions, such as typing, responsive.",
+    lead: "Use transitions for updates that may render in the background while keeping urgent interactions, such as typing, responsive.",
     example: String.raw`import { useState, useTransition } from "@jgluhov/relement";
 
 function Search({ items }: { items: readonly string[] }) {
@@ -211,8 +202,7 @@ function Search({ items }: { items: readonly string[] }) {
     id: "suspense",
     group: "Build interfaces",
     title: "Async resources with Suspense",
-    lead:
-      "Read a stable PromiseLike with use(resource). Suspense shows its fallback while the promise is pending and retries the component after it settles.",
+    lead: "Read a stable PromiseLike with use(resource). Suspense shows its fallback while the promise is pending and retries the component after it settles.",
     example: String.raw`import { Suspense, use } from "@jgluhov/relement";
 
 type Profile = {
@@ -250,8 +240,7 @@ function ProfilePanel() {
     id: "error-boundaries",
     group: "Build interfaces",
     title: "Recover from rendering errors",
-    lead:
-      "Wrap a subtree in ErrorBoundary to render a fallback when a descendant throws while rendering.",
+    lead: "Wrap a subtree in ErrorBoundary to render a fallback when a descendant throws while rendering.",
     example: String.raw`import { ErrorBoundary } from "@jgluhov/relement";
 
 function AccountPanel() {
@@ -280,8 +269,7 @@ function AccountPage() {
     id: "portals",
     group: "Build interfaces",
     title: "Render with a portal",
-    lead:
-      "Portal renders children into a separate HTMLElement or ShadowRoot while preserving the component tree that created them.",
+    lead: "Portal renders children into a separate HTMLElement or ShadowRoot while preserving the component tree that created them.",
     example: String.raw`import {
   createRoot,
   Portal,
@@ -313,8 +301,7 @@ if (host && overlay) {
     id: "effects",
     group: "Build interfaces",
     title: "Effects with useEffect",
-    lead:
-      "useEffect is deferred until the browser has had an opportunity to paint. Return a cleanup function to release resources before an effect runs again or when its component disconnects.",
+    lead: "useEffect is deferred until the browser has had an opportunity to paint. Return a cleanup function to release resources before an effect runs again or when its component disconnects.",
     example: String.raw`useEffect(() => {
   const timer = window.setInterval(() => {
     setSeconds((value) => value + 1);
@@ -333,8 +320,7 @@ if (host && overlay) {
     id: "memoization",
     group: "Build interfaces",
     title: "Memoized calculations with useMemo",
-    lead:
-      "useMemo caches the result of a pure calculation until one of its required dependencies changes according to Object.is.",
+    lead: "useMemo caches the result of a pure calculation until one of its required dependencies changes according to Object.is.",
     example: String.raw`import { useMemo } from "@jgluhov/relement";
 
 type Item = {
@@ -369,8 +355,7 @@ function SearchResults({ items, query }: {
     id: "refs",
     group: "Build interfaces",
     title: "Mutable values with useRef",
-    lead:
-      "useRef(initialValue) returns the same { current } object for the lifetime of a component instance. Changing current does not request a render.",
+    lead: "useRef(initialValue) returns the same { current } object for the lifetime of a component instance. Changing current does not request a render.",
     example: String.raw`function ClickCounter() {
   const clicks = useRef(0);
   const [visibleCount, setVisibleCount] = useState(0);
@@ -394,8 +379,7 @@ function SearchResults({ items, query }: {
     id: "keys",
     group: "Build interfaces",
     title: "Keys and reconciliation",
-    lead:
-      "Relement reuses compatible sibling nodes by position. Add stable keys to dynamic lists so component instances keep their state when siblings move.",
+    lead: "Relement reuses compatible sibling nodes by position. Add stable keys to dynamic lists so component instances keep their state when siblings move.",
     example: String.raw`{items.map((item) => (
   <TodoItem key={item.id} item={item} />
 ))}`,
@@ -408,8 +392,7 @@ function SearchResults({ items, query }: {
     id: "dom-props",
     group: "Browser platform",
     title: "DOM props and events",
-    lead:
-      "Intrinsic elements support className, object-valued style props, event-handler props, and DOM properties such as value and checked.",
+    lead: "Intrinsic elements support className, object-valued style props, event-handler props, and DOM properties such as value and checked.",
     example: String.raw`<input
   value={query}
   checked={enabled}
@@ -435,8 +418,7 @@ function SearchResults({ items, query }: {
     id: "native-first-forms",
     group: "Browser platform",
     title: "Native-first forms",
-    lead:
-      "Use native form controls, browser constraint validation, and FormData. Relement adds function-valued form actions and an optional async action-state and validation hook.",
+    lead: "Use native form controls, browser constraint validation, and FormData. Relement adds function-valued form actions and an optional async action-state and validation hook.",
     example: String.raw`import { useActionState } from "@jgluhov/relement";
 
 function SignupForm() {
@@ -491,8 +473,7 @@ function SignupForm() {
     id: "shadow-dom",
     group: "Browser platform",
     title: "Shadow DOM boundaries",
-    lead:
-      "Each function component renders inside an open Shadow Root on its generated Custom Element host. This isolates component styles and DOM queries.",
+    lead: "Each function component renders inside an open Shadow Root on its generated Custom Element host. This isolates component styles and DOM queries.",
     example: String.raw`const app = document.querySelector("r-app");
 const heading = app?.shadowRoot?.querySelector("h1");`,
     notes: [
@@ -504,8 +485,7 @@ const heading = app?.shadowRoot?.querySelector("h1");`,
     id: "css-modules",
     group: "Browser platform",
     title: "CSS Modules",
-    lead:
-      "Import a .module.css file and use its class map with className. The Relement CLI transforms CSS Modules, generates scoped class names, and registers the styles for component Shadow Roots.",
+    lead: "Import a .module.css file and use its class map with className. The Relement CLI transforms CSS Modules, generates scoped class names, and registers the styles for component Shadow Roots.",
     example: String.raw`import styles from "./counter.module.css";
 
 function Counter() {
@@ -521,8 +501,7 @@ function Counter() {
     id: "global-styles",
     group: "Browser platform",
     title: "Register global styles",
-    lead:
-      "Register CSS that should be available in the document and in component Shadow Roots.",
+    lead: "Register CSS that should be available in the document and in component Shadow Roots.",
     example: String.raw`import { registerGlobalStyles } from "@jgluhov/relement";
 
 registerGlobalStyles(
@@ -538,8 +517,7 @@ registerGlobalStyles(
     id: "custom-elements",
     group: "Browser platform",
     title: "Native Custom Elements",
-    lead:
-      "Use defineElement when a public HTML tag is useful. Observed attributes arrive as strings or null; other JSX props preserve their JavaScript values, and children are projected through the native default slot.",
+    lead: "Use defineElement when a public HTML tag is useful. Observed attributes arrive as strings or null; other JSX props preserve their JavaScript values, and children are projected through the native default slot.",
     example: String.raw`import { defineElement } from "@jgluhov/relement";
 
 const options = new Map([["theme", "dark"]]);
@@ -569,8 +547,7 @@ defineElement<{ name: string | null; options: Map<string, string> }>(
     id: "cli",
     group: "Tooling",
     title: "CLI commands",
-    lead:
-      "The relement executable scaffolds projects, runs a watched development server, builds production assets, and previews a production build.",
+    lead: "The relement executable scaffolds projects and uses Vite for development, production builds, and preview.",
     example: String.raw`relement --help
 relement create my-app
 cd my-app
@@ -580,37 +557,36 @@ npm run build
 npm run preview`,
     notes: [
       "create <project-name> accepts lowercase letters, numbers, and hyphens.",
-      "dev builds the app, serves it on the configured port, watches project files, and reloads the page after changes.",
+      "dev starts Vite's development server with hot module replacement.",
       "build writes optimized assets and index.html to dist/.",
-      "preview requires a production build and serves dist/ at http://127.0.0.1:4173 without HMR.",
+      "preview requires a production build and starts Vite's preview server, which has no HMR.",
       "The generated project provides npm run dev, npm run build, and npm run preview scripts.",
     ],
   },
   {
     id: "cli-config",
     group: "Tooling",
-    title: "Configure the CLI",
-    lead:
-      "The CLI loads relement.config.js from the current project directory. Configure the source entry, HTML file, and development port there.",
-    example: String.raw`export default {
+    title: "Configure Vite",
+    lead: "The CLI loads vite.config.js from the current project directory. Configure the project with standard Vite options and the Relement plugin.",
+    example: String.raw`import { defineConfig } from "vite";
+import { relementVitePlugin } from "@jgluhov/relement-vite";
+
+export default defineConfig({
+  plugins: [relementVitePlugin()],
   base: "/",
-  root: ".",
-  html: "index.html",
-  entry: "src/main.tsx",
-  port: 3000,
-};`,
+  server: { port: 3000 },
+});`,
     notes: [
-      "root, html, entry, and port are required. html and entry are resolved relative to root.",
-      "base is optional and defaults to /. For deployment under a subpath, use a leading and trailing slash, such as /docs/.",
-      "port controls the development server. The preview server uses port 4173.",
+      "Use Vite's standard configuration options, including root, base, server, build, and preview.",
+      "The Relement plugin configures JSX, the RELEMENT_ environment prefix, and CSS Modules for Shadow DOM.",
+      "Vite's default development and preview ports are 5173 and 4173; Vite selects another port if one is occupied unless strictPort is enabled.",
     ],
   },
   {
     id: "api",
     group: "Reference",
     title: "Public API",
-    lead:
-      "The package root is the supported application API. The jsx-runtime subpath is used by the automatic JSX transform; internal/css-modules is reserved for Relement tooling.",
+    lead: "The package root is the supported application API. The jsx-runtime subpath is used by the automatic JSX transform; internal/css-modules is reserved for Relement tooling.",
     notes: [
       "createRoot(host) — mount and render a child.",
       "defineElement(name, render, attributes?) — register a native Custom Element.",
@@ -639,8 +615,7 @@ npm run preview`,
     id: "scope",
     group: "Reference",
     title: "1.0 support policy",
-    lead:
-      "Relement 1.0 targets modern browser engines and TypeScript 7.x projects. Its CLI and build tooling require Node.js 22 or later.",
+    lead: "Relement 1.0 targets modern browser engines and TypeScript 7.x projects. Its CLI and build tooling require Node.js 22 or later.",
     notes: [
       "The browser runtime targets the latest stable Chromium, Firefox, and WebKit engines. Playwright CI verifies all three.",
       "The browser runtime does not require Node.js.",

@@ -21,22 +21,15 @@
   "files": [
     "bin",
     "scripts/cli",
-    "scripts/dev-server",
-    "scripts/logger.mjs",
     "templates/relement"
   ],
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "exports": {
-    ".": "./scripts/cli/index.mjs",
-    "./vite": "./scripts/cli/vite-plugin.mjs"
+    ".": "./scripts/cli/index.mjs"
   },
   "dependencies": {
-    "dotenv": "^18.0.10",
-    "esbuild": "^0.28.2",
-    "postcss": "^8.5.33",
-    "postcss-modules": "^9.1.4",
     "vite": "^8.4.0"
   },
   "devDependencies": {}

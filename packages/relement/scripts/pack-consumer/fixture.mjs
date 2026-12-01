@@ -1,9 +1,5 @@
 import { execFileSync } from "node:child_process";
-import {
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-} from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,11 +11,15 @@ export function createPackConsumerFixture() {
   );
   const repositoryDirectory = resolve(packageDirectory, "../..");
   const cliDirectory = resolve(repositoryDirectory, "packages", "cli");
+  const vitePluginDirectory = resolve(repositoryDirectory, "packages", "vite");
   const packageManifest = JSON.parse(
     readFileSync(join(packageDirectory, "package.json"), "utf8"),
   );
   const cliManifest = JSON.parse(
     readFileSync(join(cliDirectory, "package.json"), "utf8"),
+  );
+  const vitePluginManifest = JSON.parse(
+    readFileSync(join(vitePluginDirectory, "package.json"), "utf8"),
   );
   const temporaryDirectory = mkdtempSync(
     join(tmpdir(), "relement-pack-consumer-"),
@@ -34,11 +34,16 @@ export function createPackConsumerFixture() {
       temporaryDirectory,
       `${cliManifest.name.replace(/^@/, "").replace("/", "-")}-${cliManifest.version}.tgz`,
     );
+    const vitePluginTarball = join(
+      temporaryDirectory,
+      `${vitePluginManifest.name.replace(/^@/, "").replace("/", "-")}-${vitePluginManifest.version}.tgz`,
+    );
     const packedArtifacts = [];
 
     for (const [directory, packageName] of [
       [packageDirectory, packageManifest.name],
       [cliDirectory, cliManifest.name],
+      [vitePluginDirectory, vitePluginManifest.name],
     ]) {
       const packOutput = execFileSync(
         "npm",
@@ -70,6 +75,7 @@ export function createPackConsumerFixture() {
         "--no-fund",
         runtimeTarball,
         cliTarball,
+        vitePluginTarball,
       ],
       { cwd: temporaryDirectory, stdio: "inherit" },
     );
@@ -90,7 +96,6 @@ export function createPackConsumerFixture() {
     });
 
     const generatedApp = join(temporaryDirectory, "generated-app");
-    const configPath = join(generatedApp, "relement.config.js");
     const viteConfigPath = join(generatedApp, "vite.config.js");
 
     return {
@@ -100,8 +105,6 @@ export function createPackConsumerFixture() {
       packedArtifacts,
       generatedApp,
       entryPath: join(generatedApp, "src", "main.tsx"),
-      configPath,
-      configSource: readFileSync(configPath, "utf8"),
       viteConfigPath,
       viteConfigSource: readFileSync(viteConfigPath, "utf8"),
       buildDirectory: join(generatedApp, "dist"),

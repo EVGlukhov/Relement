@@ -43,6 +43,9 @@ jobs:
       - name: Test packed consumer package
         run: npm run test:pack
 
+      - name: Build documentation
+        run: npm run build:docs
+
       - name: Validate release tag and package versions
         id: release-version
         run: |
@@ -60,6 +63,7 @@ jobs:
           for (const file of [
             "packages/relement/package.json",
             "packages/cli/package.json",
+            "packages/vite/package.json",
           ]) {
             const manifest = JSON.parse(readFileSync(file, "utf8"));
             if (manifest.version !== version) {
@@ -127,6 +131,9 @@ jobs:
 
       - name: Publish Relement
         run: npm publish --workspace @jgluhov/relement --access public --provenance --tag "${{ needs.verify.outputs.npm-tag }}"
+
+      - name: Publish Relement Vite plugin
+        run: npm publish --workspace @jgluhov/relement-vite --access public --provenance --tag "${{ needs.verify.outputs.npm-tag }}"
 
       - name: Publish Relement CLI
         run: npm publish --workspace @jgluhov/relement-cli --access public --provenance --tag "${{ needs.verify.outputs.npm-tag }}"

@@ -7,6 +7,16 @@ import { writeFileSync } from "node:fs";
  * @param {ReturnType<import("./fixture.mjs").createPackConsumerFixture>} fixture
  */
 export async function verifyPreview(fixture) {
+  const previewPort = await findAvailablePort();
+
+  writeFileSync(
+    fixture.viteConfigPath,
+    fixture.viteConfigSource.replace(
+      "plugins:",
+      `preview: { host: "127.0.0.1", port: ${previewPort}, strictPort: true },\n  plugins:`,
+    ),
+  );
+
   const previewProcess = spawn(fixture.relementBin, ["preview"], {
     cwd: fixture.generatedApp,
     stdio: "ignore",
@@ -22,7 +32,9 @@ export async function verifyPreview(fixture) {
     while (Date.now() < deadline) {
       if (previewProcess.exitCode !== null) break;
 
-      response = await fetch("http://127.0.0.1:4173").catch(() => undefined);
+      response = await fetch(`http://127.0.0.1:${previewPort}/`).catch(
+        () => undefined,
+      );
       if (response?.ok) break;
 
       await new Promise((resolveDelay) => setTimeout(resolveDelay, 100));
@@ -35,6 +47,7 @@ export async function verifyPreview(fixture) {
       previewProcess.kill("SIGTERM");
     }
     await previewExit;
+    writeFileSync(fixture.viteConfigPath, fixture.viteConfigSource);
   }
 }
 
@@ -64,8 +77,11 @@ function findAvailablePort() {
 export async function verifyDevServer(fixture) {
   const devPort = await findAvailablePort();
   writeFileSync(
-    fixture.configPath,
-    fixture.configSource.replace("port: 3000,", `port: ${devPort},`),
+    fixture.viteConfigPath,
+    fixture.viteConfigSource.replace(
+      "plugins:",
+      `server: { host: "127.0.0.1", port: ${devPort}, strictPort: true },\n  plugins:`,
+    ),
   );
   const devProcess = spawn(fixture.relementBin, ["dev"], {
     cwd: fixture.generatedApp,
@@ -95,9 +111,7 @@ export async function verifyDevServer(fixture) {
     const devHtml = await response.text();
     assert.ok(devHtml.includes('id="root"'));
 
-    const devScriptUrl = devHtml.match(
-      /<script\b[^>]*\bsrc="([^"]+\.js)"/,
-    )?.[1];
+    const devScriptUrl = devHtml.match(/<script\b[^>]*\bsrc="([^"]+)"/)?.[1];
     assert.ok(devScriptUrl);
 
     const assetResponse = await fetch(
@@ -109,6 +123,6 @@ export async function verifyDevServer(fixture) {
       devProcess.kill("SIGTERM");
     }
     await devExit;
-    writeFileSync(fixture.configPath, fixture.configSource);
+    writeFileSync(fixture.viteConfigPath, fixture.viteConfigSource);
   }
 }

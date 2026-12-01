@@ -9,10 +9,11 @@
     "preview": "relement preview"
   },
   "dependencies": {
-    "@jgluhov/relement": "^0.1.0"
+    "@jgluhov/relement": "^0.1.2"
   },
   "devDependencies": {
-    "@jgluhov/relement-cli": "^0.1.0",
+    "@jgluhov/relement-cli": "^0.1.2",
+    "@jgluhov/relement-vite": "^0.1.2",
     "typescript": "^7.0.2",
     "vite": "^8.4.0"
   }

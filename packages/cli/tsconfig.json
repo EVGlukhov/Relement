@@ -4,8 +4,10 @@
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "strict": true,
+    "allowJs": true,
+    "checkJs": true,
     "noEmit": true,
     "lib": ["ES2022", "DOM"]
   },
-  "include": ["scripts/dev-server/**/*.ts"]
+  "include": ["bin/**/*.mjs", "scripts/cli/**/*.mjs"]
 }

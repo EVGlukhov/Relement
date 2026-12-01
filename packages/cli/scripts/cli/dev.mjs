@@ -1,68 +1,27 @@
-import { watch } from "node:fs";
 import { resolve } from "node:path";
-import { logError, logSuccess } from "../logger.mjs";
-import { createHttpServer } from "../dev-server/http-server.mjs";
-import { runBuild } from "./build.mjs";
+import { createServer } from "vite";
 
-/**
- * @param {string} projectRoot
- * @param {import("../dev-server/config.js").RelementConfig} config
- */
-export async function runDev(projectRoot, config) {
-  await runBuild(projectRoot, { mode: "development" });
-
-  const serverConfig = {
-    ...config,
-    root: ".",
-    html: "dist/index.html",
-  };
-  const { server, notifyReload } = createHttpServer(projectRoot, serverConfig);
-
-  /** @type {Promise<void>} */
-  const listening = new Promise((resolveListen, reject) => {
-    server.once("error", reject);
-    server.listen({ port: config.port, host: "127.0.0.1" }, resolveListen);
+/** @param {string} projectRoot */
+export async function runDev(projectRoot) {
+  const root = resolve(projectRoot);
+  const server = await createServer({
+    configFile: resolve(root, "vite.config.js"),
   });
 
-  await listening;
-
-  const watchRoot = resolve(projectRoot, config.root);
-  const watcher = watch(watchRoot, { recursive: true }, (_event, filename) => {
-    if (filename === null) return;
-
-    const changedPath = String(filename);
-    if (
-      changedPath
-        .split(/[\\/]/)
-        .some((part) => [".git", "dist", "node_modules"].includes(part))
-    ) {
-      return;
-    }
-
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      void runBuild(projectRoot, { mode: "development" })
-        .then(() => {
-          notifyReload();
-          logSuccess(`Rebuilt after change: ${changedPath}`);
-        })
-        .catch((error) => logError("Build failed", error));
-    }, 120);
-  });
-
-  /** @type {NodeJS.Timeout | undefined} */
-  let timer;
-
-  logSuccess(`Ready at http://127.0.0.1:${config.port}`);
+  await server.listen();
+  server.printUrls();
 
   /** @type {Promise<void>} */
-  const stopped = new Promise((resolveStop) => {
+  const stopped = new Promise((resolveStop, rejectStop) => {
+    let stopping = false;
+
     const shutdown = () => {
-      watcher.close();
-      clearTimeout(timer);
+      if (stopping) return;
+      stopping = true;
+
       process.off("SIGINT", shutdown);
       process.off("SIGTERM", shutdown);
-      server.close(() => resolveStop());
+      void server.close().then(resolveStop, rejectStop);
     };
 
     process.once("SIGINT", shutdown);

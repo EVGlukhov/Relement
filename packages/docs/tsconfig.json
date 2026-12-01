@@ -14,7 +14,6 @@
     "app/**/*.ts",
     "app/**/*.tsx",
     "app/**/*.d.ts",
-    "relement.config.ts",
     "../relement/src/styles/css-modules-types.d.ts"
   ],
   "exclude": ["dist", "node_modules"]

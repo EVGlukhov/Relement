@@ -1,7 +1,7 @@
 # Relement CLI
 
-The Relement CLI creates and runs Relement projects. It requires Node.js 22 or
-later.
+The Relement CLI creates and runs Vite-powered Relement projects. It requires
+Node.js 22.12 or later.
 
 ## Create a project
 

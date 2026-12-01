@@ -46,5 +46,8 @@
       "types": "./dist/src/styles/css-modules.d.ts",
       "import": "./dist/src/styles/css-modules.js"
     }
+  },
+  "devDependencies": {
+    "vite": "^8.4.0"
   }
 }

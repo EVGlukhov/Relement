@@ -6,13 +6,14 @@
   "scripts": {
     "build:docs": "node scripts/build-docs.mjs",
     "build:dev": "node scripts/build-docs.mjs --dev",
-    "dev": "node ../cli/scripts/dev-server/watch-build.mjs",
+    "dev": "relement dev",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@jgluhov/relement": "0.1.0"
+    "@jgluhov/relement": "0.1.2"
   },
   "devDependencies": {
-    "@jgluhov/relement-cli": "0.1.0"
+    "@jgluhov/relement-cli": "0.1.2",
+    "@jgluhov/relement-vite": "^0.1.2"
   }
 }
