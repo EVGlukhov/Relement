@@ -24,7 +24,7 @@
     "lint": "oxlint src test",
     "prepack": "npm run build",
     "test": "npm run build && node --test dist/test/*.test.js",
-    "test:pack": "node scripts/test-pack-consumer.mjs",
+    "test:pack": "node --test scripts/pack-consumer.test.mjs",
     "test:browser": "playwright test -c playwright.config.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },

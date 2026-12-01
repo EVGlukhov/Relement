@@ -13,6 +13,7 @@
   },
   "devDependencies": {
     "@jgluhov/relement-cli": "^0.1.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0"
   }
 }

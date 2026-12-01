@@ -49,8 +49,7 @@ export async function runCli(commandArgs) {
       if (args.length > 0) {
         throw new Error("Usage: relement build");
       }
-      const { projectRoot, config } = await loadCurrentProject();
-      await runBuild(projectRoot, config);
+      await runBuild(process.cwd());
       logSuccess("Production build complete in dist/.");
       return;
     }
