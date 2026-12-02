@@ -1,6 +1,6 @@
 /** @jsxImportSource @jgluhov/relement */
 import {
-  defineElement,
+  createRoot,
   memo,
   useEffect,
   useMemo,
@@ -11,7 +11,7 @@ import type {
   BenchmarkRow,
 } from "../shared/contracts";
 import { afterPaint, makeRows } from "../shared/benchmark-helpers";
-import styles from "../shared/styles.css?inline";
+import "../shared/styles.css";
 
 const actions: readonly BenchmarkAction[] = [
   "create",
@@ -131,7 +131,6 @@ function BenchmarkApp() {
 
   return (
     <main className="benchmark-app" data-framework="Relement">
-      <style>{styles}</style>
       <h1>Relement 0.1.3 benchmark</h1>
       <p>
         Production build; keyed native rows; optional row memoization.
@@ -189,7 +188,4 @@ function BenchmarkApp() {
   );
 }
 
-defineElement("benchmark-relement", BenchmarkApp);
-document
-  .getElementById("app")!
-  .append(document.createElement("benchmark-relement"));
+createRoot(document.getElementById("app")!).render(<BenchmarkApp />);

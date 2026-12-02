@@ -141,9 +141,7 @@ async function runAction(page, action) {
       throw new Error("Benchmark action API was not initialized.");
     }
 
-    const host = document.querySelector("benchmark-relement");
-    const root = host?.shadowRoot ?? document;
-    const target = root.querySelector("tbody");
+    const target = document.querySelector("tbody");
 
     if (!target) {
       throw new Error("Benchmark table body was not found.");
@@ -188,10 +186,8 @@ async function runAction(page, action) {
   }, action);
 
   const snapshot = await page.evaluate(() => {
-    const host = document.querySelector("benchmark-relement");
-    const root = host?.shadowRoot ?? document;
     const rows = Array.from(
-      root.querySelectorAll("tbody > tr[data-row-id]"),
+      document.querySelectorAll("tbody > tr[data-row-id]"),
     );
     const rowIds = rows.map((row) =>
       Number(row.getAttribute("data-row-id")),

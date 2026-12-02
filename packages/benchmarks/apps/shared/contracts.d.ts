@@ -17,5 +17,6 @@ declare global {
     benchmarkReady?: boolean;
     runBenchmark?: (action: BenchmarkAction) => void | Promise<void>;
     resetBenchmark?: (count: number) => Promise<void>;
+    verifySignalStrategy?: () => boolean;
   }
 }

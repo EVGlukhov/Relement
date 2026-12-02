@@ -14,6 +14,7 @@
     "test:pack": "npm run test:pack --workspace @jgluhov/relement",
     "test:browser": "npm run test:browser --workspace @jgluhov/relement",
     "benchmark": "npm run benchmark --workspace @jgluhov/benchmarks",
+    "benchmark:signals": "npm run benchmark:signals --workspace @jgluhov/benchmarks",
     "typecheck": "npm run build --workspace @jgluhov/relement && npm run typecheck --workspaces --if-present"
   },
   "devDependencies": {

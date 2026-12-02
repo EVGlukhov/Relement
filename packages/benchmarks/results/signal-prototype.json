@@ -1,0 +1,344 @@
+{
+  "generatedAt": "2026-12-02T20:47:29.060Z",
+  "protocol": {
+    "rows": 1000,
+    "warmupIterations": 3,
+    "measuredIterations": 15,
+    "order": "alternating app order by iteration",
+    "timing": "JavaScript invocation to first MutationObserver delivery for the tbody DOM update",
+    "browserVersion": "159.0.8154.6",
+    "signalSemanticsVerified": true,
+    "signalPrototype": "Handwritten fine-grained signal/computed/effect runtime with direct DOM bindings and keyed row nodes; not compiled JSX or production framework code.",
+    "memory": "V8 heap delta from empty app to 1,000 rows, seven samples per app"
+  },
+  "environment": {
+    "platform": "darwin 25.6.0",
+    "architecture": "arm64",
+    "nodeVersion": "v24.14.0",
+    "cpu": "Apple M1 Pro",
+    "logicalCpuCount": 10,
+    "totalMemoryBytes": 17179869184
+  },
+  "results": {
+    "relement": {
+      "actions": {
+        "create": {
+          "medianMs": 17.6,
+          "p95Ms": 18.6,
+          "samplesMs": [
+            17.6,
+            17.3,
+            18.6,
+            17.4,
+            18.4,
+            16.5,
+            17.9,
+            16,
+            17.9,
+            17.8,
+            16.4,
+            17.9,
+            17.2,
+            16.7,
+            17.6
+          ]
+        },
+        "update": {
+          "medianMs": 3,
+          "p95Ms": 3.7,
+          "samplesMs": [
+            3.1,
+            2.9,
+            2.9,
+            3.1,
+            2.8,
+            2.8,
+            3.7,
+            2.9,
+            3.6,
+            3,
+            3.2,
+            3.4,
+            2.8,
+            3.1,
+            2.9
+          ]
+        },
+        "select": {
+          "medianMs": 1.3,
+          "p95Ms": 1.5,
+          "samplesMs": [
+            1.3,
+            1.3,
+            1.5,
+            1.3,
+            1.2,
+            1.1,
+            1.3,
+            1.4,
+            1.1,
+            1.1,
+            1.3,
+            1.3,
+            1.2,
+            1.3,
+            1.2
+          ]
+        },
+        "swap": {
+          "medianMs": 6.9,
+          "p95Ms": 7.2,
+          "samplesMs": [
+            6.4,
+            7,
+            6.5,
+            7,
+            7.2,
+            6.7,
+            6.3,
+            7.1,
+            6.7,
+            6.9,
+            6.9,
+            6.7,
+            6.9,
+            6.7,
+            6.9
+          ]
+        },
+        "remove": {
+          "medianMs": 1.8,
+          "p95Ms": 2.5,
+          "samplesMs": [
+            1.7,
+            1.9,
+            2.5,
+            1.9,
+            2.3,
+            1.7,
+            1.8,
+            1.7,
+            1.8,
+            2,
+            1.7,
+            1.8,
+            1.8,
+            1.9,
+            1.9
+          ]
+        },
+        "append": {
+          "medianMs": 14.4,
+          "p95Ms": 15.1,
+          "samplesMs": [
+            14.5,
+            14.4,
+            14.3,
+            14.9,
+            14.2,
+            14.9,
+            14.2,
+            14.2,
+            14.6,
+            14.1,
+            15.1,
+            14.3,
+            14.6,
+            13.8,
+            14.7
+          ]
+        },
+        "clear": {
+          "medianMs": 6.7,
+          "p95Ms": 7.9,
+          "samplesMs": [
+            6,
+            6.6,
+            6.5,
+            7.9,
+            7.7,
+            6.8,
+            7.2,
+            6.7,
+            6.7,
+            6.2,
+            6.3,
+            6.7,
+            6.9,
+            7.7,
+            6.7
+          ]
+        }
+      },
+      "retainedHeapDeltaBytes": 1911584,
+      "bundle": {
+        "assetCount": 2,
+        "gzipBytes": 9928,
+        "files": [
+          "assets/index-DGgpq-_h.css",
+          "assets/index-paLDe6h1.js"
+        ]
+      }
+    },
+    "signals": {
+      "actions": {
+        "create": {
+          "medianMs": 4.1,
+          "p95Ms": 4.4,
+          "samplesMs": [
+            4.3,
+            4,
+            4.1,
+            3.8,
+            4.4,
+            3.9,
+            4.3,
+            4,
+            4.1,
+            3.8,
+            4.4,
+            3.8,
+            4.2,
+            3.8,
+            4.3
+          ]
+        },
+        "update": {
+          "medianMs": 0.9,
+          "p95Ms": 1.2,
+          "samplesMs": [
+            1,
+            1.1,
+            0.9,
+            0.8,
+            1,
+            0.9,
+            0.8,
+            0.8,
+            1.2,
+            0.8,
+            0.9,
+            0.8,
+            0.8,
+            0.8,
+            0.9
+          ]
+        },
+        "select": {
+          "medianMs": 0,
+          "p95Ms": 0.1,
+          "samplesMs": [
+            0,
+            0,
+            0,
+            0.1,
+            0.1,
+            0,
+            0.1,
+            0.1,
+            0,
+            0.1,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "swap": {
+          "medianMs": 3.9,
+          "p95Ms": 4.7,
+          "samplesMs": [
+            4.2,
+            4.2,
+            3.8,
+            3.9,
+            4.3,
+            3.8,
+            3.9,
+            4.1,
+            4.7,
+            4.4,
+            3.8,
+            3.9,
+            3.8,
+            3.9,
+            4.3
+          ]
+        },
+        "remove": {
+          "medianMs": 0.6,
+          "p95Ms": 0.8,
+          "samplesMs": [
+            0.6,
+            0.7,
+            0.6,
+            0.6,
+            0.6,
+            0.6,
+            0.7,
+            0.6,
+            0.6,
+            0.6,
+            0.6,
+            0.7,
+            0.8,
+            0.6,
+            0.8
+          ]
+        },
+        "append": {
+          "medianMs": 4.1,
+          "p95Ms": 4.8,
+          "samplesMs": [
+            4.3,
+            4.4,
+            3.8,
+            4,
+            4.1,
+            4.1,
+            4.4,
+            3.8,
+            4.8,
+            4.1,
+            4.1,
+            4.1,
+            3.8,
+            4.1,
+            4.1
+          ]
+        },
+        "clear": {
+          "medianMs": 3.5,
+          "p95Ms": 4.2,
+          "samplesMs": [
+            4.2,
+            3.5,
+            3.3,
+            3.4,
+            3.5,
+            3.5,
+            3.5,
+            4,
+            3.7,
+            3.8,
+            3.3,
+            4.2,
+            3.5,
+            3.4,
+            3.3
+          ]
+        }
+      },
+      "retainedHeapDeltaBytes": 2167796,
+      "bundle": {
+        "assetCount": 2,
+        "gzipBytes": 2499,
+        "files": [
+          "assets/index-DGgpq-_h.css",
+          "assets/index-XJxEWfmh.js"
+        ]
+      }
+    }
+  }
+}

@@ -29,6 +29,19 @@ before publishing.
 Playwright's Chromium browser must be installed. If needed, install the browser
 with `npx playwright install chromium`.
 
+## Signal renderer prototype
+
+Run a separate side-by-side experiment of the current Relement renderer and a
+small direct-DOM signal prototype:
+
+```sh
+npm run benchmark:signals
+```
+
+The prototype report is written to `results/signal-prototype.json`. It uses the
+same 1,000-row workload, but its handwritten signal runtime is an architectural
+proof of concept, not a production signal implementation or compiled JSX.
+
 ## Workload and reported metrics
 
 Each app renders the same table and supports these operations:
@@ -64,8 +77,8 @@ total process or native DOM memory.
 - **Relement:** production Vite build, keyed child reconciliation, hooks, and
   an optional `memo` wrapper around a row component that returns a native
   `<tr>`. Function components render directly into their parent DOM; only the
-  benchmark app's explicit `defineElement()` root uses a Custom Element and
-  Shadow DOM.
+  benchmark app mounts into a regular light-DOM element, matching the other
+  benchmark apps.
 
 The original no-memo report is preserved at
 [`results/benchmark-without-memo.json`](./results/benchmark-without-memo.json)

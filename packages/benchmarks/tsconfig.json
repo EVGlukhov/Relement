@@ -13,10 +13,12 @@
     "vite.react.config.ts",
     "vite.vue.config.ts",
     "vite.relement.config.ts",
+    "vite.signals.config.ts",
     "apps/react/**/*.tsx",
     "apps/vue/**/*.ts",
     "apps/vue/**/*.vue",
     "apps/relement/**/*.tsx",
+    "apps/signals/**/*.ts",
     "apps/shared/**/*.ts"
   ]
 }

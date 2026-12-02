@@ -9,7 +9,9 @@
     "build:vue": "vite build --config vite.vue.config.ts",
     "build:angular": "ng build benchmark-angular --configuration production",
     "build:relement": "vite build --config vite.relement.config.ts",
+    "build:signals": "vite build --config vite.signals.config.ts",
     "benchmark": "npm run build && node scripts/run-benchmarks.mjs && node scripts/generate-charts.mjs",
+    "benchmark:signals": "npm run build:relement && npm run build:signals && node scripts/run-signal-prototype.mjs",
     "report": "node scripts/generate-charts.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
